@@ -12,3 +12,4 @@ sqlx = {version = "0.9.1", features = ["runtime-tokio", "sqlite", "derive"]}
 tower-http = {version = "0.7.1", features = ["fs", "cors"]}
 uuid = {version = "1.29.3", features = ["serde", "v7"]}
 anyhow = "1.0.105"
+dotenvy = "0.15.7"

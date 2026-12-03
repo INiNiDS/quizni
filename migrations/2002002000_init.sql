@@ -1,0 +1,54 @@
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL,
+    clerk_id TEXT UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS quizs
+(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+
+
+CREATE TABLE IF NOT EXISTS questions
+(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    quiz_id INTEGER NOT NULL,
+    FOREIGN KEY (quiz_id) REFERENCES quizs (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS answers
+(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    question_id INTEGER NOT NULL,
+    correct BOOLEAN NOT NULL DEFAULT 0,
+    text TEXT NOT NULL,
+    FOREIGN KEY (question_id) REFERENCES questions (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS attempt
+(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    quiz_id INTEGER NOT NULL,
+    nickname TEXT NOT NULL,
+    user_id INTEGER,
+    correct_answers INTEGER NOT NULL,
+    datetime INTEGER NOT NULL, -- UNIX Timestamp
+    FOREIGN KEY (quiz_id) REFERENCES quizs (id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS attempt_answers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    attempt_id INTEGER NOT NULL,
+    question_id INTEGER NOT NULL,
+    answer_id INTEGER NOT NULL,
+    FOREIGN KEY (answer_id) REFERENCES answers (id) ON DELETE CASCADE,
+    FOREIGN KEY (attempt_id) REFERENCES attempt (id) ON DELETE CASCADE,
+    FOREIGN KEY (question_id) REFERENCES questions (id) ON DELETE CASCADE
+);
