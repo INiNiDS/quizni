@@ -1,0 +1,56 @@
+use serde::{Deserialize, Serialize};
+use sqlx::FromRow;
+
+#[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
+pub struct User {
+    pub id: i64,
+    pub username: String,
+    pub clerk_id: Option<String>
+}
+
+#[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
+pub struct Quiz {
+    pub id: i64,
+    pub title: String,
+    pub user_id: i64
+}
+
+#[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
+pub struct Question {
+    pub id: i64,
+    pub title: String,
+    pub quiz_id: i64
+}
+
+#[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
+pub struct Answer {
+    pub id: i64,
+    pub question_id: i64,
+    pub text: String,
+    pub correct: bool
+}
+
+#[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
+pub struct PublicAnswer {
+    pub id: i64,
+    pub question_id: i64,
+    pub text: String,
+}
+
+#[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
+pub struct Attempt {
+    pub id: i64,
+    pub quiz_id: i64,
+    pub nickname: String,
+    pub user_id: i64,
+    pub correct_answers: i64,
+    pub datetime: i64
+}
+
+#[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
+pub struct AttemptAnswer {
+    pub id: i64,
+    pub attempt_id: i64,
+    pub answer_id: i64,
+    pub question_id: i64
+}

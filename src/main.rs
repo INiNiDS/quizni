@@ -1,3 +1,5 @@
+pub mod models;
+
 use std::sync::Arc;
 use anyhow::Result;
 use axum::Router;

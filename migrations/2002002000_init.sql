@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS attempt
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     quiz_id INTEGER NOT NULL,
     nickname TEXT NOT NULL,
-    user_id INTEGER,
+    user_id INTEGER NOT NULL,
     correct_answers INTEGER NOT NULL,
     datetime INTEGER NOT NULL, -- UNIX Timestamp
     FOREIGN KEY (quiz_id) REFERENCES quizs (id) ON DELETE CASCADE,
