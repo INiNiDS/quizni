@@ -54,3 +54,9 @@ pub struct AttemptAnswer {
     pub answer_id: i64,
     pub question_id: i64
 }
+
+#[derive(Serialize, Deserialize)]
+pub struct CreateUser {
+    pub username: String,
+    pub clerk_id: String // Clerk is so coool.
+}
