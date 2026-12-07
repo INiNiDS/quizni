@@ -9,7 +9,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::sqlx_macros::migrate;
 use sqlx::{Pool, Sqlite};
 use std::sync::Arc;
-use crate::models::{CreateUser, User};
+use crate::models::{Answer, IncomingQuiz, IncomingUser, Question, User};
 
 struct AppState {
     pool: Pool<Sqlite>
@@ -26,6 +26,10 @@ async fn main() -> Result<()> {
     let router = Router::new()
         .route("/quizzes", axum::routing::get(get_quizzes))
         .route("/create_user", axum::routing::post(create_user))
+        .route("/get_users", axum::routing::get(get_users))
+        .route("/get_questions", axum::routing::get(get_questions))
+        .route("/get_answers", axum::routing::get(get_answers))
+        .route("/create_quiz", axum::routing::post(create_quiz))
         .with_state(Arc::from(state));
     let listener = tokio::net::TcpListener::bind("0.0.0.0:6769").await?; // 0.0.0.0 for server
     axum::serve(listener, router).await?;
@@ -38,7 +42,37 @@ async fn get_quizzes(State(state): State<Arc<AppState>>) -> Result<Json<Vec<Quiz
     Ok(Json(quizzes))
 }
 
-async fn create_user(State(state): State<Arc<AppState>>, Json(payload): Json<CreateUser>) -> Result<Json<User>, StatusCode> {
+async fn create_user(State(state): State<Arc<AppState>>, Json(payload): Json<IncomingUser>) -> Result<Json<User>, StatusCode> {
     let user = sqlx::query_as("INSERT INTO users (username, clerk_id) VALUES  (?, ?) RETURNING *").bind(payload.username).bind(payload.clerk_id).fetch_one(&state.pool).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Json(user))
 }
+
+async fn get_users(State(state): State<Arc<AppState>>) -> Result<Json<Vec<User>>, StatusCode> {
+    let quizzes = sqlx::query_as("SELECT * FROM users").fetch_all(&state.pool).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(quizzes))
+}
+
+async fn create_quiz(State(state): State<Arc<AppState>>, Json(payload): Json<IncomingQuiz>) -> Result<Json<Quiz>, StatusCode> {
+    let mut transaction = state.pool.begin().await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let quiz: Quiz = sqlx::query_as("INSERT INTO quizs (title, user_id) VALUES (?,?) RETURNING *").bind(payload.title).bind(payload.user_id).fetch_one(&mut *transaction).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    for question in payload.questions {
+        let question_c: Question = sqlx::query_as("INSERT INTO questions (title, quiz_id) VALUES (?,?) RETURNING *").bind(question.title).bind(quiz.id).fetch_one(&mut *transaction).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        for answer in question.answers {
+            sqlx::query("INSERT INTO answers (question_id, text, correct) VALUES (?,?,?)").bind(question_c.id).bind(answer.text).bind(answer.correct).execute(&mut *transaction).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        }
+    }
+    transaction.commit().await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(quiz))
+}
+
+async fn get_questions(State(state): State<Arc<AppState>>) -> Result<Json<Vec<Question>>, StatusCode> {
+    let quizzes = sqlx::query_as("SELECT * FROM questions").fetch_all(&state.pool).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(quizzes))
+}
+
+async fn get_answers(State(state): State<Arc<AppState>>) -> Result<Json<Vec<Answer>>, StatusCode> {
+    let quizzes = sqlx::query_as("SELECT * FROM answers").fetch_all(&state.pool).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(quizzes))
+}
+
+// It's working!

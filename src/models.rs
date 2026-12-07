@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
+// Sql
 #[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
 pub struct User {
     pub id: i64,
@@ -55,8 +56,29 @@ pub struct AttemptAnswer {
     pub question_id: i64
 }
 
-#[derive(Serialize, Deserialize)]
-pub struct CreateUser {
+// Incoming
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct IncomingUser {
     pub username: String,
     pub clerk_id: String // Clerk is so coool.
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct IncomingAnswer {
+    pub text: String,
+    pub correct: bool
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct IncomingQuestion {
+    pub title: String,
+    pub answers: Vec<IncomingAnswer>
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct IncomingQuiz {
+    pub questions: Vec<IncomingQuestion>,
+    pub title: String,
+    pub user_id: i64
 }
