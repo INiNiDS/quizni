@@ -90,6 +90,7 @@ pub struct PlayableQuestion { // So many questions...
     pub(crate) answers: Vec<PublicAnswer>
 }
 
+#[derive(Serialize, Deserialize, Debug)]
 pub struct PlayableQuiz {
     pub(crate) id: i64,
     pub(crate) title: String,

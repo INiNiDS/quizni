@@ -40,6 +40,7 @@ async fn main() -> Result<()> {
         .route("/get_questions", axum::routing::get(get_questions))
         .route("/get_answers", axum::routing::get(get_answers))
         .route("/create_quiz", axum::routing::post(create_quiz))
+        .route("/quizzes/{id}", axum::routing::get(get_playable_quiz))
         .with_state(Arc::from(state));
     let listener = tokio::net::TcpListener::bind("0.0.0.0:6769").await?; // 0.0.0.0 for server
     axum::serve(listener, router).await?;
