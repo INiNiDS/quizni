@@ -1,18 +1,19 @@
 pub mod models;
 
 use crate::models::{
-    Answer, IncomingQuiz, IncomingUser, PlayableQuestion, PlayableQuiz, PublicAnswer, Question,
-    User,
+    Answer, Attempt, IncomingQuiz, IncomingUser, PlayableQuestion, PlayableQuiz, PublicAnswer,
+    Question, SubmitAttempt, User,
 };
 use anyhow::Result;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Json, Router};
+use chrono::Utc;
 use models::Quiz;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::sqlx_macros::migrate;
 use sqlx::{Pool, Sqlite};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 struct AppState {
@@ -41,6 +42,8 @@ async fn main() -> Result<()> {
         .route("/get_answers", axum::routing::get(get_answers))
         .route("/create_quiz", axum::routing::post(create_quiz))
         .route("/quizzes/{id}", axum::routing::get(get_playable_quiz))
+        .route("/submit_quiz/{id}", axum::routing::post(submit_quiz_answers))
+        .route("/get_attemps", axum::routing::get(get_attempts))
         .with_state(Arc::from(state));
     let listener = tokio::net::TcpListener::bind("0.0.0.0:6769").await?; // 0.0.0.0 for server
     axum::serve(listener, router).await?;
@@ -175,5 +178,55 @@ async fn get_playable_quiz(
 
     Ok(Json(playable_quiz))
 }
+
+async fn submit_quiz_answers(
+    Path(quiz_id): Path<i64>,
+    State(state): State<Arc<AppState>>,
+    Json(payload): Json<SubmitAttempt>,
+) -> Result<Json<Attempt>, StatusCode> {
+    let mut transaction = state
+        .pool
+        .begin()
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let answers: Vec<Answer> = sqlx::query_as("SELECT * FROM answers WHERE correct = 1 AND question_id IN (SELECT id FROM questions WHERE quiz_id = ?)").bind(quiz_id)
+        .fetch_all(&mut *transaction)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut correct_answers = HashSet::with_capacity(answers.len());
+    for answer in answers {
+        correct_answers.insert(answer.id);
+    }
+    let mut correct_count = 0;
+    for user_answer in &payload.answers {
+        if correct_answers.contains(&user_answer.answer_id) {
+            correct_count += 1;
+        }
+    }
+    let attempt: Attempt = sqlx::query_as("INSERT INTO attempt (quiz_id, user_id, nickname, correct_answers, datetime) VALUES (?, ?, ?, ?, ?) RETURNING *").bind(quiz_id).bind(payload.user_id).bind(payload.nickname).bind(correct_count).bind(Utc::now().timestamp()).fetch_one(&mut *transaction).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    for user_answer in payload.answers {
+        sqlx::query(
+            "INSERT INTO attempt_answers (answer_id, attempt_id, question_id) VALUES (?, ?, ?)",
+        )
+        .bind(user_answer.answer_id)
+        .bind(attempt.id)
+        .bind(user_answer.question_id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    }
+    transaction.commit().await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(attempt))
+}
+
+async fn get_attempts(State(state): State<Arc<AppState>>) -> Result<Json<Vec<Attempt>>, StatusCode> {
+    let attempts = sqlx::query_as("SELECT * FROM attempt")
+        .fetch_all(&state.pool)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(attempts))
+}
+
 
 // It's working!

@@ -96,3 +96,16 @@ pub struct PlayableQuiz {
     pub(crate) title: String,
     pub(crate) questions: Vec<PlayableQuestion>
 }
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct SubmittedAnswer { // So many answers...
+    pub question_id: i64,
+    pub answer_id: i64
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct SubmitAttempt {
+    pub user_id: i64,
+    pub nickname: String,
+    pub answers: Vec<SubmittedAnswer>
+}

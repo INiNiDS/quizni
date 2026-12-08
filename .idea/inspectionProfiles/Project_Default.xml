@@ -1,0 +1,22 @@
+<component name="InspectionProjectProfileManager">
+  <profile version="1.0">
+    <option name="myName" value="Project Default" />
+    <inspection_tool class="IncorrectHttpHeaderInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="customHeaders">
+        <set>
+          <option value="  &quot;nickname&quot;" />
+          <option value="  &quot;user_id&quot;" />
+          <option value="  &quot;answers&quot;" />
+          <option value="    {" />
+          <option value="      &quot;answer_id&quot;" />
+          <option value="      &quot;question_id&quot;" />
+          <option value="    }," />
+          <option value="    }" />
+          <option value="  ]" />
+          <option value="}" />
+          <option value="{" />
+        </set>
+      </option>
+    </inspection_tool>
+  </profile>
+</component>
