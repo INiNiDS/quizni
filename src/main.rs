@@ -16,7 +16,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tower_http::trace::TraceLayer;
 use tracing::{error, info, warn};
-use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::EnvFilter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
@@ -35,7 +35,7 @@ async fn main() -> Result<()> {
         .with_ansi(false);
 
     tracing_subscriber::registry()
-        .with(LevelFilter::INFO)
+        .with(EnvFilter::new("info,tower_http=debug"))
         .with(terminal_layer)
         .with(file_layer)
         .init();
