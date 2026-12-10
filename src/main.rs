@@ -53,17 +53,12 @@ async fn main() -> Result<()> {
     let state = AppState { pool };
     let router = Router::new()
         .route("/quizzes", axum::routing::get(get_quizzes))
-        .route("/users/new", axum::routing::post(create_user))
-        .route("/users", axum::routing::get(get_users))
-        .route("/questions", axum::routing::get(get_questions))
-        .route("/answers", axum::routing::get(get_answers))
         .route("/quizzes/new", axum::routing::post(create_quiz))
         .route("/quizzes/{id}", axum::routing::get(get_playable_quiz))
         .route(
             "/quizzes/{id}/submit_answers",
             axum::routing::post(submit_quiz_answers),
         )
-        .route("/attempts", axum::routing::get(get_attempts))
         .route(
             "/quizzes/{id}/leaderboard",
             axum::routing::get(get_leaderboard),
@@ -107,18 +102,6 @@ async fn create_user(
     Ok(Json(user))
 }
 
-async fn get_users(State(state): State<Arc<AppState>>) -> Result<Json<Vec<User>>, StatusCode> {
-    info!("Trying to get users");
-    let users = sqlx::query_as("SELECT * FROM users")
-        .fetch_all(&state.pool)
-        .await
-        .map_err(|err| {
-            error!("I tired creating unique messages: {err}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
-    info!("Got users: {}", users.len());
-    Ok(Json(users))
-}
 
 async fn create_quiz(
     State(state): State<Arc<AppState>>,
@@ -171,34 +154,6 @@ async fn create_quiz(
     })?;
     info!("Transaction commited, quiz ready");
     Ok(Json(quiz))
-}
-
-async fn get_questions(
-    State(state): State<Arc<AppState>>,
-) -> Result<Json<Vec<Question>>, StatusCode> {
-    info!("Trying to get questions...");
-    let questions = sqlx::query_as("SELECT * FROM questions")
-        .fetch_all(&state.pool)
-        .await
-        .map_err(|err| {
-            error!("Using error! as chat... {err}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
-    info!("Got questions: {}", questions.len());
-    Ok(Json(questions))
-}
-
-async fn get_answers(State(state): State<Arc<AppState>>) -> Result<Json<Vec<Answer>>, StatusCode> {
-    info!("Trying to get answers");
-    let answers = sqlx::query_as("SELECT * FROM answers")
-        .fetch_all(&state.pool)
-        .await
-        .map_err(|err| {
-            error!("Oh my... {err}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
-    info!("Got answers: {}", answers.len());
-    Ok(Json(answers))
 }
 
 async fn get_playable_quiz(
@@ -328,21 +283,6 @@ async fn submit_quiz_answers(
     })?;
     info!("DB commited");
     Ok(Json(attempt))
-}
-
-async fn get_attempts(
-    State(state): State<Arc<AppState>>,
-) -> Result<Json<Vec<Attempt>>, StatusCode> {
-    info!("Trying to get attempts...");
-    let attempts = sqlx::query_as("SELECT * FROM attempt")
-        .fetch_all(&state.pool)
-        .await
-        .map_err(|err| {
-            error!("Failed to fetch attempts: {err}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
-    info!("Got {} attempts", attempts.len());
-    Ok(Json(attempts))
 }
 
 async fn get_leaderboard(
