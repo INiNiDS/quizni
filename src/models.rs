@@ -80,7 +80,6 @@ pub struct IncomingQuestion {
 pub struct IncomingQuiz {
     pub questions: Vec<IncomingQuestion>,
     pub title: String,
-    pub user_id: i64
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -105,7 +104,6 @@ pub struct SubmittedAnswer { // So many answers...
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct SubmitAttempt {
-    pub user_id: i64,
     pub nickname: String,
     pub answers: Vec<SubmittedAnswer>
 }

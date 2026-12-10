@@ -1,19 +1,25 @@
 pub mod models;
 
 use crate::models::{
-    Answer, Attempt, AttemptAnswer, AttemptDetails, IncomingQuiz, IncomingUser, PlayableQuestion,
-    PlayableQuiz, PublicAnswer, Question, ReviewAnswer, ReviewQuestion, SubmitAttempt, User,
+    Answer, Attempt, AttemptAnswer, AttemptDetails, IncomingQuiz, PlayableQuestion, PlayableQuiz,
+    PublicAnswer, Question, ReviewAnswer, ReviewQuestion, SubmitAttempt, User,
 };
 use anyhow::Result;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::{Json, Router};
+use axum::{Extension, Json, Router};
 use chrono::Utc;
+use clerk_rs::Clerk;
+use clerk_rs::apis::users_api::get_user;
+use clerk_rs::validators::axum::ClerkLayer;
+use clerk_rs::validators::jwks::MemoryCacheJwksProvider;
 use models::Quiz;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::{Pool, Sqlite, migrate};
 use std::collections::{HashMap, HashSet};
+use std::env;
 use std::sync::Arc;
+use clerk_rs::validators::authorizer::ClerkJwt;
 use tower_http::trace::TraceLayer;
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
@@ -22,6 +28,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 
 struct AppState {
     pool: Pool<Sqlite>,
+    clerk: Clerk,
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -40,17 +47,22 @@ async fn main() -> Result<()> {
         .with(file_layer)
         .init();
 
+    let clerk = Clerk::from_secret_key(env::var("CLERK_SECRET_KEY")?);
+    let key_cache = MemoryCacheJwksProvider::new(clerk);
+
+    let clerk = Clerk::from_secret_key(env::var("CLERK_SECRET_KEY")?);
+
     let options = SqliteConnectOptions::new()
         .foreign_keys(true)
         .create_if_missing(true)
-        .filename(std::env::var("DATABASE_PATH")?);
+        .filename(env::var("DATABASE_PATH")?);
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
         .connect_with(options)
         .await?;
     migrate!().run(&pool).await?;
 
-    let state = AppState { pool };
+    let state = AppState { pool, clerk };
     let router = Router::new()
         .route("/quizzes", axum::routing::get(get_quizzes))
         .route("/quizzes/new", axum::routing::post(create_quiz))
@@ -64,8 +76,10 @@ async fn main() -> Result<()> {
             axum::routing::get(get_leaderboard),
         )
         .route("/attempts/{id}", axum::routing::get(get_detailed_attempt))
+        .layer(ClerkLayer::new(key_cache, None, true))
         .layer(TraceLayer::new_for_http())
         .with_state(Arc::from(state));
+
     let listener = tokio::net::TcpListener::bind("0.0.0.0:6769").await?; // 0.0.0.0 for server
     axum::serve(listener, router).await?;
     Ok(())
@@ -84,29 +98,12 @@ async fn get_quizzes(State(state): State<Arc<AppState>>) -> Result<Json<Vec<Quiz
     Ok(Json(quizzes))
 }
 
-async fn create_user(
-    State(state): State<Arc<AppState>>,
-    Json(payload): Json<IncomingUser>,
-) -> Result<Json<User>, StatusCode> {
-    info!("Trying to create user in db...");
-    let user = sqlx::query_as("INSERT INTO users (username, clerk_id) VALUES  (?, ?) RETURNING *")
-        .bind(payload.username)
-        .bind(payload.clerk_id)
-        .fetch_one(&state.pool)
-        .await
-        .map_err(|err| {
-            error!("User creating failed: {err}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
-    info!("User {:?} created", user);
-    Ok(Json(user))
-}
-
-
 async fn create_quiz(
     State(state): State<Arc<AppState>>,
+    Extension(jwt): Extension<ClerkJwt>,
     Json(payload): Json<IncomingQuiz>,
 ) -> Result<Json<Quiz>, StatusCode> {
+    let user = get_or_create_user(&state, &jwt.sub).await?;
     info!("Trying to create quiz...");
     let mut transaction = state.pool.begin().await.map_err(|err| {
         error!("Why i'm trying to create unique messages? {err}");
@@ -115,7 +112,7 @@ async fn create_quiz(
     info!("Transaction created");
     let quiz: Quiz = sqlx::query_as("INSERT INTO quizs (title, user_id) VALUES (?,?) RETURNING *")
         .bind(payload.title)
-        .bind(payload.user_id)
+        .bind(user.id)
         .fetch_one(&mut *transaction)
         .await
         .map_err(|err| {
@@ -217,11 +214,13 @@ async fn get_playable_quiz(
 async fn submit_quiz_answers(
     Path(quiz_id): Path<i64>,
     State(state): State<Arc<AppState>>,
+    Extension(jwt): Extension<ClerkJwt>,
     Json(payload): Json<SubmitAttempt>,
 ) -> Result<Json<Attempt>, StatusCode> {
+    let user = get_or_create_user(&state, &jwt.sub).await?;
     info!(
         "Submitting {} quiz answers for {} quiz",
-        payload.user_id, quiz_id
+        user.id, quiz_id
     );
     let mut transaction = state.pool.begin().await.map_err(|err| {
         error!("Failed to create transaction: {err}");
@@ -248,9 +247,9 @@ async fn submit_quiz_answers(
     }
     info!(
         "User {} scored {} on {}, creating attempt in db...",
-        payload.user_id, correct_count, quiz_id
+        user.id, correct_count, quiz_id
     );
-    let attempt: Attempt = sqlx::query_as("INSERT INTO attempt (quiz_id, user_id, nickname, correct_answers, datetime) VALUES (?, ?, ?, ?, ?) RETURNING *").bind(quiz_id).bind(payload.user_id).bind(payload.nickname).bind(correct_count).bind(Utc::now().timestamp()).fetch_one(&mut *transaction).await.map_err(|err| {
+    let attempt: Attempt = sqlx::query_as("INSERT INTO attempt (quiz_id, user_id, nickname, correct_answers, datetime) VALUES (?, ?, ?, ?, ?) RETURNING *").bind(quiz_id).bind(user.id).bind(payload.nickname).bind(correct_count).bind(Utc::now().timestamp()).fetch_one(&mut *transaction).await.map_err(|err| {
         error!("Failed to create attempt for quiz {quiz_id}: {err}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
@@ -356,8 +355,7 @@ async fn get_detailed_attempt(
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
     info!("Got all answers, creating ReviewAnswer...");
-    let mut hashmap: HashMap<i64, Vec<ReviewAnswer>> =
-        HashMap::with_capacity(questions.len());
+    let mut hashmap: HashMap<i64, Vec<ReviewAnswer>> = HashMap::with_capacity(questions.len());
     for ans in all_answers {
         let is_chosen = answers.contains(&ans.id);
         hashmap
@@ -390,6 +388,38 @@ async fn get_detailed_attempt(
     };
     info!("Detailed output created.");
     Ok(Json(details))
+}
+
+async fn get_or_create_user(state: &AppState, clerk_id: &str) -> Result<User, StatusCode> {
+    let user = sqlx::query_as("SELECT * FROM users WHERE clerk_id = ? ")
+        .bind(&clerk_id)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(|err| {
+            error!("Oops there is problem with getting user: {err}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    if let Some(user) = user {
+        Ok(user)
+    } else {
+        let clerk_user = get_user(&state.clerk.config, clerk_id).await.map_err(|err| {
+            error!("Oops there is problem while getting user: {err}");
+            StatusCode::UNAUTHORIZED
+        })?;
+        sqlx::query_as("INSERT INTO users (username, clerk_id) VALUES (?, ?) RETURNING *")
+            .bind(
+                clerk_user
+                    .username
+                    .unwrap_or(clerk_user.first_name.unwrap_or("Player".into())),
+            )
+            .bind(clerk_id)
+            .fetch_one(&state.pool)
+            .await
+            .map_err(|err| {
+                error!("Oops there is problem with creating user: {err}");
+                StatusCode::INTERNAL_SERVER_ERROR
+            })
+    }
 }
 
 // It's working!
