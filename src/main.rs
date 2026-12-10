@@ -1,8 +1,8 @@
 pub mod models;
 
 use crate::models::{
-    Answer, Attempt, IncomingQuiz, IncomingUser, PlayableQuestion, PlayableQuiz, PublicAnswer,
-    Question, SubmitAttempt, User,
+    Answer, Attempt, AttemptAnswer, AttemptDetails, IncomingQuiz, IncomingUser, PlayableQuestion,
+    PlayableQuiz, PublicAnswer, Question, ReviewAnswer, ReviewQuestion, SubmitAttempt, User,
 };
 use anyhow::Result;
 use axum::extract::{Path, State};
@@ -53,17 +53,22 @@ async fn main() -> Result<()> {
     let state = AppState { pool };
     let router = Router::new()
         .route("/quizzes", axum::routing::get(get_quizzes))
-        .route("/create_user", axum::routing::post(create_user))
-        .route("/get_users", axum::routing::get(get_users))
-        .route("/get_questions", axum::routing::get(get_questions))
-        .route("/get_answers", axum::routing::get(get_answers))
-        .route("/create_quiz", axum::routing::post(create_quiz))
+        .route("/users/new", axum::routing::post(create_user))
+        .route("/users", axum::routing::get(get_users))
+        .route("/questions", axum::routing::get(get_questions))
+        .route("/answers", axum::routing::get(get_answers))
+        .route("/quizzes/new", axum::routing::post(create_quiz))
         .route("/quizzes/{id}", axum::routing::get(get_playable_quiz))
         .route(
-            "/submit_quiz/{id}",
+            "/quizzes/{id}/submit_answers",
             axum::routing::post(submit_quiz_answers),
         )
-        .route("/get_attemps", axum::routing::get(get_attempts))
+        .route("/attempts", axum::routing::get(get_attempts))
+        .route(
+            "/quizzes/{id}/leaderboard",
+            axum::routing::get(get_leaderboard),
+        )
+        .route("/attempts/{id}", axum::routing::get(get_detailed_attempt))
         .layer(TraceLayer::new_for_http())
         .with_state(Arc::from(state));
     let listener = tokio::net::TcpListener::bind("0.0.0.0:6769").await?; // 0.0.0.0 for server
@@ -306,18 +311,21 @@ async fn submit_quiz_answers(
         .execute(&mut *transaction)
         .await
         .map_err(|err| {
-            error!("Failed to create attempt answer for attempt {}: {err}", attempt.id);
+            error!(
+                "Failed to create attempt answer for attempt {}: {err}",
+                attempt.id
+            );
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
     }
     info!("User answers created, commiting db...");
-    transaction
-        .commit()
-        .await
-        .map_err(|err| {
-            error!("Failed to commit user submitting for quiz {}: {err}", quiz_id);
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
+    transaction.commit().await.map_err(|err| {
+        error!(
+            "Failed to commit user submitting for quiz {}: {err}",
+            quiz_id
+        );
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     info!("DB commited");
     Ok(Json(attempt))
 }
@@ -337,4 +345,112 @@ async fn get_attempts(
     Ok(Json(attempts))
 }
 
+async fn get_leaderboard(
+    State(state): State<Arc<AppState>>,
+    Path(quiz_id): Path<i64>,
+) -> Result<Json<Vec<Attempt>>, StatusCode> {
+    info!("Trying to get leaderboard for quiz {quiz_id}");
+    let attempts = sqlx::query_as(
+        "SELECT * FROM attempt WHERE quiz_id = ? ORDER BY correct_answers DESC, datetime ASC ",
+    )
+    .bind(quiz_id)
+    .fetch_all(&state.pool)
+    .await
+    .map_err(|err| {
+        error!("Failed getting attempts for quiz {quiz_id}: {err}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+    info!("Got attempts sorted: {}", attempts.len());
+    Ok(Json(attempts))
+}
+
+async fn get_detailed_attempt(
+    State(state): State<Arc<AppState>>,
+    Path(attempt_id): Path<i64>,
+) -> Result<Json<AttemptDetails>, StatusCode> {
+    info!("Trying to get detailed attempt");
+    let attempt: Attempt = sqlx::query_as("SELECT * FROM attempt WHERE id = ?")
+        .bind(attempt_id)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(|err| {
+            error!("Failed to get attempt {attempt_id}: {err}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?
+        .ok_or_else(|| {
+            warn!("Can't find attempt {attempt_id}");
+            StatusCode::NOT_FOUND
+        })?;
+    info!("Got basic information 'bout attempt, trying to get attempt answers...");
+    let attempt_answers: Vec<AttemptAnswer> =
+        sqlx::query_as("SELECT * FROM attempt_answers WHERE attempt_id = ?")
+            .bind(attempt_id)
+            .fetch_all(&state.pool)
+            .await
+            .map_err(|err| {
+                error!("Failed getting answers for {attempt_id} attempt: {err}");
+                StatusCode::INTERNAL_SERVER_ERROR
+            })?;
+    info!("Got answers, trying to get questions...");
+    let mut answers = HashSet::with_capacity(attempt_answers.len());
+    for aa in attempt_answers {
+        answers.insert(aa.answer_id);
+    }
+    let questions: Vec<Question> = sqlx::query_as("SELECT * FROM questions WHERE quiz_id = ?")
+        .bind(attempt.quiz_id)
+        .fetch_all(&state.pool)
+        .await
+        .map_err(|err| {
+            error!("Failed to fetch questions: {err}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    info!("Got questions, trying to get all answers...");
+    let all_answers: Vec<Answer> = sqlx::query_as(
+        "SELECT * FROM answers WHERE question_id IN (SELECT id FROM questions WHERE quiz_id = ?)",
+    )
+    .bind(attempt.quiz_id)
+    .fetch_all(&state.pool)
+    .await
+    .map_err(|err| {
+        error!("Failed to fetch answers: {err}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+    info!("Got all answers, creating ReviewAnswer...");
+    let mut hashmap: HashMap<i64, Vec<ReviewAnswer>> =
+        HashMap::with_capacity(questions.len());
+    for ans in all_answers {
+        let is_chosen = answers.contains(&ans.id);
+        hashmap
+            .entry(ans.question_id)
+            .or_default()
+            .push(ReviewAnswer {
+                id: ans.id,
+                text: ans.text,
+                is_correct: ans.correct,
+                is_chosen,
+            });
+    }
+    info!("ReviewAnswer created, crating final structure...");
+    let mut review_questions: Vec<ReviewQuestion> = Vec::with_capacity(questions.len());
+    for q in questions {
+        let ans = hashmap.remove(&q.id).unwrap_or_default();
+        review_questions.push(ReviewQuestion {
+            id: q.id,
+            title: q.title,
+            answers: ans,
+        })
+    }
+
+    let details = AttemptDetails {
+        attempt_id,
+        quiz_id: attempt.quiz_id,
+        nickname: attempt.nickname,
+        score: attempt.correct_answers,
+        question: review_questions,
+    };
+    info!("Detailed output created.");
+    Ok(Json(details))
+}
+
 // It's working!
+// Legendary comment

@@ -109,3 +109,27 @@ pub struct SubmitAttempt {
     pub nickname: String,
     pub answers: Vec<SubmittedAnswer>
 }
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct ReviewAnswer {
+    pub(crate) id: i64,
+    pub(crate) text: String,
+    pub(crate) is_correct: bool,
+    pub(crate) is_chosen: bool
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct ReviewQuestion {
+    pub(crate) id: i64,
+    pub(crate) title: String,
+    pub(crate) answers: Vec<ReviewAnswer>
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct AttemptDetails {
+    pub attempt_id: i64,
+    pub quiz_id: i64,
+    pub nickname: String,
+    pub score: i64,
+    pub question: Vec<ReviewQuestion>
+}
