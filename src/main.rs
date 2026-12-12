@@ -239,18 +239,12 @@ async fn submit_quiz_answers(
     let mut answered_questions: HashSet<i64> = HashSet::with_capacity(payload.answers.len());
     let mut correct_count = 0;
     for user_answer in &payload.answers {
-        if answered_questions.insert(user_answer.question_id) {
-            match correct_answers.get(&user_answer.answer_id) {
-                Some(&real_question_id) => {
-                    if real_question_id == user_answer.question_id {
-                        correct_count += 1
-                    }
-                }
-                None => {}
-            }
-        } else {
+        if !answered_questions.insert(user_answer.question_id) {
             warn!("User {} trying to cheat on quiz {quiz_id}", user.id);
             return Err(StatusCode::BAD_REQUEST);
+        }
+        if correct_answers.get(&user_answer.answer_id) == Some(&user_answer.question_id) {
+            correct_count += 1
         }
     }
     info!(
