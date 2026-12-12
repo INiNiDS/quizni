@@ -11,6 +11,7 @@ use axum::{Extension, Json, Router};
 use chrono::Utc;
 use clerk_rs::Clerk;
 use clerk_rs::apis::users_api::get_user;
+use clerk_rs::validators::authorizer::ClerkJwt;
 use clerk_rs::validators::axum::ClerkLayer;
 use clerk_rs::validators::jwks::MemoryCacheJwksProvider;
 use models::Quiz;
@@ -19,7 +20,6 @@ use sqlx::{Pool, Sqlite, migrate};
 use std::collections::{HashMap, HashSet};
 use std::env;
 use std::sync::Arc;
-use clerk_rs::validators::authorizer::ClerkJwt;
 use tower_http::trace::TraceLayer;
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
@@ -218,10 +218,7 @@ async fn submit_quiz_answers(
     Json(payload): Json<SubmitAttempt>,
 ) -> Result<Json<Attempt>, StatusCode> {
     let user = get_or_create_user(&state, &jwt.sub).await?;
-    info!(
-        "Submitting {} quiz answers for {} quiz",
-        user.id, quiz_id
-    );
+    info!("Submitting {} quiz answers for {} quiz", user.id, quiz_id);
     let mut transaction = state.pool.begin().await.map_err(|err| {
         error!("Failed to create transaction: {err}");
         StatusCode::INTERNAL_SERVER_ERROR
@@ -235,14 +232,25 @@ async fn submit_quiz_answers(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
     info!("Got correct answers, counting user correct answers");
-    let mut correct_answers = HashSet::with_capacity(answers.len());
+    let mut correct_answers = HashMap::with_capacity(answers.len());
     for answer in answers {
-        correct_answers.insert(answer.id);
+        correct_answers.insert(answer.id, answer.question_id);
     }
+    let mut answered_questions: HashSet<i64> = HashSet::with_capacity(payload.answers.len());
     let mut correct_count = 0;
     for user_answer in &payload.answers {
-        if correct_answers.contains(&user_answer.answer_id) {
-            correct_count += 1;
+        if answered_questions.insert(user_answer.question_id) {
+            match correct_answers.get(&user_answer.answer_id) {
+                Some(&real_question_id) => {
+                    if real_question_id == user_answer.question_id {
+                        correct_count += 1
+                    }
+                }
+                None => {}
+            }
+        } else {
+            warn!("User {} trying to cheat on quiz {quiz_id}", user.id);
+            return Err(StatusCode::BAD_REQUEST);
         }
     }
     info!(
@@ -402,10 +410,12 @@ async fn get_or_create_user(state: &AppState, clerk_id: &str) -> Result<User, St
     if let Some(user) = user {
         Ok(user)
     } else {
-        let clerk_user = get_user(&state.clerk.config, clerk_id).await.map_err(|err| {
-            error!("Oops there is problem while getting user: {err}");
-            StatusCode::UNAUTHORIZED
-        })?;
+        let clerk_user = get_user(&state.clerk.config, clerk_id)
+            .await
+            .map_err(|err| {
+                error!("Oops there is problem while getting user: {err}");
+                StatusCode::UNAUTHORIZED
+            })?;
         sqlx::query_as("INSERT INTO users (username, clerk_id) VALUES (?, ?) RETURNING *")
             .bind(
                 clerk_user
