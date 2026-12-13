@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS quizs
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
     user_id INTEGER NOT NULL,
+    uuid TEXT NOT NULL UNIQUE,
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
@@ -39,6 +40,7 @@ CREATE TABLE IF NOT EXISTS attempt
     user_id INTEGER NOT NULL,
     correct_answers INTEGER NOT NULL,
     datetime INTEGER NOT NULL, -- UNIX Timestamp
+    uuid TEXT NOT NULL UNIQUE,
     FOREIGN KEY (quiz_id) REFERENCES quizs (id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );

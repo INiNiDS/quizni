@@ -11,9 +11,11 @@ pub struct User {
 
 #[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
 pub struct Quiz {
+    #[serde(skip_serializing)]
     pub id: i64,
     pub title: String,
-    pub user_id: i64
+    pub user_id: i64,
+    pub uuid: String
 }
 
 #[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
@@ -40,12 +42,15 @@ pub struct PublicAnswer {
 
 #[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
 pub struct Attempt {
+    #[serde(skip_serializing)]
     pub id: i64,
+    #[serde(skip_serializing)]
     pub quiz_id: i64,
     pub nickname: String,
     pub user_id: i64,
     pub correct_answers: i64,
-    pub datetime: i64
+    pub datetime: i64,
+    pub uuid: String
 }
 
 #[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
@@ -91,9 +96,10 @@ pub struct PlayableQuestion { // So many questions...
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct PlayableQuiz {
-    pub(crate) id: i64,
     pub(crate) title: String,
-    pub(crate) questions: Vec<PlayableQuestion>
+    pub(crate) questions: Vec<PlayableQuestion>,
+    pub uuid: String
+
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -125,9 +131,8 @@ pub struct ReviewQuestion {
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct AttemptDetails {
-    pub attempt_id: i64,
-    pub quiz_id: i64,
+    pub attempt_uuid: String,
     pub nickname: String,
     pub score: i64,
-    pub question: Vec<ReviewQuestion>
+    pub question: Vec<ReviewQuestion>,
 }

@@ -110,15 +110,18 @@ async fn create_quiz(
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
     info!("Transaction created");
-    let quiz: Quiz = sqlx::query_as("INSERT INTO quizs (title, user_id) VALUES (?,?) RETURNING *")
-        .bind(payload.title)
-        .bind(user.id)
-        .fetch_one(&mut *transaction)
-        .await
-        .map_err(|err| {
-            error!("IDK: {err}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
+    let uuid = uuid::Uuid::now_v7().to_string();
+    let quiz: Quiz =
+        sqlx::query_as("INSERT INTO quizs (title, user_id, uuid) VALUES (?,?, ?) RETURNING *")
+            .bind(payload.title)
+            .bind(user.id)
+            .bind(uuid)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(|err| {
+                error!("IDK: {err}");
+                StatusCode::INTERNAL_SERVER_ERROR
+            })?;
     info!("Quiz created, creating questions...");
     for question in payload.questions {
         let question_c: Question =
@@ -155,11 +158,11 @@ async fn create_quiz(
 
 async fn get_playable_quiz(
     State(state): State<Arc<AppState>>,
-    Path(quiz_id): Path<i64>,
+    Path(uuid): Path<String>,
 ) -> Result<Json<PlayableQuiz>, StatusCode> {
     info!("Trying to get playable quiz");
-    let quiz: Quiz = sqlx::query_as("SELECT * FROM quizs WHERE id = ?")
-        .bind(quiz_id)
+    let quiz: Quiz = sqlx::query_as("SELECT * FROM quizs WHERE uuid = ?")
+        .bind(&uuid)
         .fetch_optional(&state.pool)
         .await
         .map_err(|err| {
@@ -203,32 +206,46 @@ async fn get_playable_quiz(
         })
     }
     let playable_quiz = PlayableQuiz {
-        id: quiz.id,
         title: quiz.title,
         questions: playable_questions,
+        uuid,
     };
     info!("Quiz created");
     Ok(Json(playable_quiz))
 }
 
+// High Complexity TODO
 async fn submit_quiz_answers(
-    Path(quiz_id): Path<i64>,
+    Path(quiz_uuid): Path<String>,
     State(state): State<Arc<AppState>>,
     Extension(jwt): Extension<ClerkJwt>,
     Json(payload): Json<SubmitAttempt>,
 ) -> Result<Json<Attempt>, StatusCode> {
     let user = get_or_create_user(&state, &jwt.sub).await?;
-    info!("Submitting {} quiz answers for {} quiz", user.id, quiz_id);
+    info!("Submitting {} quiz answers for {} quiz", user.id, quiz_uuid);
     let mut transaction = state.pool.begin().await.map_err(|err| {
         error!("Failed to create transaction: {err}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    info!("Transaction got, getting correct answers for quiz");
-    let answers: Vec<Answer> = sqlx::query_as("SELECT * FROM answers WHERE correct = 1 AND question_id IN (SELECT id FROM questions WHERE quiz_id = ?)").bind(quiz_id)
+    info!("Transaction got, getting quiz");
+    let quiz: Quiz = sqlx::query_as("SELECT * FROM quizs WHERE uuid = ?")
+        .bind(quiz_uuid)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(|err| {
+            error!("There is error with getting quiz: {err}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?
+        .ok_or_else(|| {
+            warn!("Someone searching for non-exists quiz");
+            StatusCode::NOT_FOUND
+        })?;
+
+    let answers: Vec<Answer> = sqlx::query_as("SELECT * FROM answers WHERE correct = 1 AND question_id IN (SELECT id FROM questions WHERE quiz_id = ?)").bind(quiz.id)
         .fetch_all(&mut *transaction)
         .await
         .map_err(|err| {
-            error!("Failed to get answers for quid {}: {err}", quiz_id);
+            error!("Failed to get answers for quid {}: {err}", quiz.id);
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
     info!("Got correct answers, counting user correct answers");
@@ -240,7 +257,7 @@ async fn submit_quiz_answers(
     let mut correct_count = 0;
     for user_answer in &payload.answers {
         if !answered_questions.insert(user_answer.question_id) {
-            warn!("User {} trying to cheat on quiz {quiz_id}", user.id);
+            warn!("User {} trying to cheat on quiz {}", user.id, quiz.id);
             return Err(StatusCode::BAD_REQUEST);
         }
         if correct_answers.get(&user_answer.answer_id) == Some(&user_answer.question_id) {
@@ -249,12 +266,22 @@ async fn submit_quiz_answers(
     }
     info!(
         "User {} scored {} on {}, creating attempt in db...",
-        user.id, correct_count, quiz_id
+        user.id, correct_count, quiz.id
     );
-    let attempt: Attempt = sqlx::query_as("INSERT INTO attempt (quiz_id, user_id, nickname, correct_answers, datetime) VALUES (?, ?, ?, ?, ?) RETURNING *").bind(quiz_id).bind(user.id).bind(payload.nickname).bind(correct_count).bind(Utc::now().timestamp()).fetch_one(&mut *transaction).await.map_err(|err| {
-        error!("Failed to create attempt for quiz {quiz_id}: {err}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
+    let uuid = uuid::Uuid::now_v7().to_string();
+    let attempt: Attempt = sqlx::query_as("INSERT INTO attempt (quiz_id, user_id, nickname, correct_answers, datetime, uuid) VALUES (?, ?, ?, ?, ?, ?) RETURNING *")
+        .bind(quiz.id)
+        .bind(user.id)
+        .bind(payload.nickname)
+        .bind(correct_count)
+        .bind(Utc::now().timestamp())
+        .bind(uuid)
+        .fetch_one(&mut *transaction)
+        .await
+        .map_err(|err| {
+            error!("Failed to create attempt for quiz {}: {err}", quiz.id);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
     info!("Attempt created, creating attempt_answers...");
 
     for user_answer in payload.answers {
@@ -278,7 +305,7 @@ async fn submit_quiz_answers(
     transaction.commit().await.map_err(|err| {
         error!(
             "Failed to commit user submitting for quiz {}: {err}",
-            quiz_id
+            quiz.id
         );
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
@@ -288,17 +315,29 @@ async fn submit_quiz_answers(
 
 async fn get_leaderboard(
     State(state): State<Arc<AppState>>,
-    Path(quiz_id): Path<i64>,
+    Path(quiz_uuid): Path<String>,
 ) -> Result<Json<Vec<Attempt>>, StatusCode> {
-    info!("Trying to get leaderboard for quiz {quiz_id}");
+    info!("Trying to get leaderboard for quiz {quiz_uuid}");
+    let quiz: Quiz = sqlx::query_as("SELECT * FROM quizs WHERE uuid = ?")
+        .bind(quiz_uuid)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(|err| {
+            error!("There is error with getting quiz: {err}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?
+        .ok_or_else(|| {
+            warn!("Someone searching for non-exists quiz");
+            StatusCode::NOT_FOUND
+        })?;
     let attempts = sqlx::query_as(
         "SELECT * FROM attempt WHERE quiz_id = ? ORDER BY correct_answers DESC, datetime ASC ",
     )
-    .bind(quiz_id)
+    .bind(quiz.id)
     .fetch_all(&state.pool)
     .await
     .map_err(|err| {
-        error!("Failed getting attempts for quiz {quiz_id}: {err}");
+        error!("Failed getting attempts for quiz {}: {err}", quiz.id);
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
     info!("Got attempts sorted: {}", attempts.len());
@@ -307,29 +346,29 @@ async fn get_leaderboard(
 
 async fn get_detailed_attempt(
     State(state): State<Arc<AppState>>,
-    Path(attempt_id): Path<i64>,
+    Path(attempt_uuid): Path<String>,
 ) -> Result<Json<AttemptDetails>, StatusCode> {
     info!("Trying to get detailed attempt");
-    let attempt: Attempt = sqlx::query_as("SELECT * FROM attempt WHERE id = ?")
-        .bind(attempt_id)
+    let attempt: Attempt = sqlx::query_as("SELECT * FROM attempt WHERE uuid = ?")
+        .bind(&attempt_uuid)
         .fetch_optional(&state.pool)
         .await
         .map_err(|err| {
-            error!("Failed to get attempt {attempt_id}: {err}");
+            error!("Failed to get attempt: {err}");
             StatusCode::INTERNAL_SERVER_ERROR
         })?
         .ok_or_else(|| {
-            warn!("Can't find attempt {attempt_id}");
+            warn!("Can't find attempt");
             StatusCode::NOT_FOUND
         })?;
     info!("Got basic information 'bout attempt, trying to get attempt answers...");
     let attempt_answers: Vec<AttemptAnswer> =
         sqlx::query_as("SELECT * FROM attempt_answers WHERE attempt_id = ?")
-            .bind(attempt_id)
+            .bind(attempt.id)
             .fetch_all(&state.pool)
             .await
             .map_err(|err| {
-                error!("Failed getting answers for {attempt_id} attempt: {err}");
+                error!("Failed getting answers for {} attempt: {err}", attempt.id);
                 StatusCode::INTERNAL_SERVER_ERROR
             })?;
     info!("Got answers, trying to get questions...");
@@ -382,8 +421,7 @@ async fn get_detailed_attempt(
     }
 
     let details = AttemptDetails {
-        attempt_id,
-        quiz_id: attempt.quiz_id,
+        attempt_uuid,
         nickname: attempt.nickname,
         score: attempt.correct_answers,
         question: review_questions,
