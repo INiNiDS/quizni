@@ -20,6 +20,7 @@ use sqlx::{Pool, Sqlite, migrate};
 use std::collections::{HashMap, HashSet};
 use std::env;
 use std::sync::Arc;
+use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
@@ -78,6 +79,7 @@ async fn main() -> Result<()> {
         .route("/attempts/{id}", axum::routing::get(get_detailed_attempt))
         .layer(ClerkLayer::new(key_cache, None, true))
         .layer(TraceLayer::new_for_http())
+        .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any))
         .with_state(Arc::from(state));
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:6769").await?; // 0.0.0.0 for server
@@ -159,8 +161,10 @@ async fn create_quiz(
 async fn get_playable_quiz(
     State(state): State<Arc<AppState>>,
     Path(uuid): Path<String>,
+    Extension(jwt): Extension<ClerkJwt>,
 ) -> Result<Json<PlayableQuiz>, StatusCode> {
     info!("Trying to get playable quiz");
+    let user = get_or_create_user(&state, &jwt.sub).await?;
     let quiz: Quiz = sqlx::query_as("SELECT * FROM quizs WHERE uuid = ?")
         .bind(&uuid)
         .fetch_optional(&state.pool)
@@ -173,7 +177,21 @@ async fn get_playable_quiz(
             warn!("Someone searching for don't created quiz");
             StatusCode::NOT_FOUND
         })?;
-    info!("Quiz found, searching for questions...");
+    info!("Quiz found, checking usr for first run...");
+    if let Some(_) = sqlx::query("SELECT 1 FROM attempt WHERE quiz_id = ? AND user_id = ?")
+        .bind(&quiz.id)
+        .bind(&user.id)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(|err| {
+            error!("Can't receive attempt: {err}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?
+    {
+        warn!("Someone tries complete quiz more than one time");
+        return Err(StatusCode::CONFLICT);
+    };
+    info!("User tested, getting questions...");
     let questions: Vec<Question> = sqlx::query_as("SELECT * FROM questions WHERE quiz_id = ?")
         .bind(quiz.id)
         .fetch_all(&state.pool)
@@ -240,7 +258,21 @@ async fn submit_quiz_answers(
             warn!("Someone searching for non-exists quiz");
             StatusCode::NOT_FOUND
         })?;
-
+    info!("Quiz got, testing user...");
+    if let Some(_) = sqlx::query("SELECT 1 FROM attempt WHERE quiz_id = ? AND user_id = ?")
+        .bind(&quiz.id)
+        .bind(&user.id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(|err| {
+            error!("Can't receive attempt: {err}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?
+    {
+        warn!("Someone tryies complete quiz more than one time");
+        return Err(StatusCode::CONFLICT);
+    };
+    info!("User Test Completed, trying to get answers");
     let answers: Vec<Answer> = sqlx::query_as("SELECT * FROM answers WHERE correct = 1 AND question_id IN (SELECT id FROM questions WHERE quiz_id = ?)").bind(quiz.id)
         .fetch_all(&mut *transaction)
         .await
