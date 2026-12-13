@@ -79,7 +79,7 @@ async fn main() -> Result<()> {
         .route("/attempts/{id}", axum::routing::get(get_detailed_attempt))
         .layer(ClerkLayer::new(key_cache, None, true))
         .layer(TraceLayer::new_for_http())
-        .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any))
+        .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any))
         .with_state(Arc::from(state));
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:6769").await?; // 0.0.0.0 for server
