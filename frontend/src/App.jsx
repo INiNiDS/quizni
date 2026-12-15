@@ -22,27 +22,25 @@ function App() {
                 </div>
             </Show>
             <Show when="signed-in">
-                <isSideBarOpen>
-                    <div className={"flex min-h-screen"}>
-                        {isSidebarOpen && <Sidebar on_close={() => setIsSidebarOpen(false)}/>}
-                        <main className={"flex-1  p-6 md:p-0 relative"}>
-                            {
-                                !isSidebarOpen && <button
-                                    className={"absolute size-14 rounded-full flex items-center justify-center bg-[#090F53] border border-[#000000] text-white text-xs hover:brightness-125 transition cursor-pointer top-6 left-6 md:left-10 md:top-10"}
-                                    onClick={() => setIsSidebarOpen(true)}>
-                                    <svg fill-rule="evenodd" clip-rule="evenodd" stroke-linejoin="round"
-                                         stroke-miterlimit="1.414" xmlns="http://www.w3.org/2000/svg"
-                                         aria-label="view-forward" viewBox="0 0 32 32" preserveAspectRatio="xMidYMid meet"
-                                         fill="currentColor" width="256" height="256">
-                                        <path
-                                            d="M12.982,23.89c-0.354,-0.424 -0.296,-1.055 0.128,-1.408c1.645,-1.377 5.465,-4.762 6.774,-6.482c-1.331,-1.749 -5.1,-5.085 -6.774,-6.482c-0.424,-0.353 -0.482,-0.984 -0.128,-1.408c0.353,-0.425 0.984,-0.482 1.409,-0.128c1.839,1.532 5.799,4.993 7.2,6.964c0.219,0.312 0.409,0.664 0.409,1.054c0,0.39 -0.19,0.742 -0.409,1.053c-1.373,1.932 -5.399,5.462 -7.2,6.964l-0.001,0.001c-0.424,0.354 -1.055,0.296 -1.408,-0.128Z"/>
-                                    </svg>
-                                    {/* icons.hackclub.com */}
-                                </button>
-                            }
-                        </main>
-                    </div>
-                </isSideBarOpen>
+                <div className={"flex min-h-screen"}>
+                    <Sidebar on_close={() => setIsSidebarOpen(false)} is_open={isSidebarOpen}/>
+                    <main className={"flex-1  p-6 md:p-10 relative"}>
+                        {
+                            !isSidebarOpen && <button
+                                className={"absolute size-14 rounded-full flex items-center justify-center bg-[#090F53] border border-[#000000] text-white text-xs hover:brightness-125 transition cursor-pointer top-6 left-6 md:left-10 md:top-10"}
+                                onClick={() => setIsSidebarOpen(true)}>
+                                <svg fillRule="evenodd" clipRule="evenodd" strokeLinejoin="round"
+                                     strokeMiterlimit="1.414" xmlns="http://www.w3.org/2000/svg"
+                                     aria-label="view-forward" viewBox="0 0 32 32" preserveAspectRatio="xMidYMid meet"
+                                     fill="currentColor" className={"size-7"}>
+                                    <path
+                                        d="M12.982,23.89c-0.354,-0.424 -0.296,-1.055 0.128,-1.408c1.645,-1.377 5.465,-4.762 6.774,-6.482c-1.331,-1.749 -5.1,-5.085 -6.774,-6.482c-0.424,-0.353 -0.482,-0.984 -0.128,-1.408c0.353,-0.425 0.984,-0.482 1.409,-0.128c1.839,1.532 5.799,4.993 7.2,6.964c0.219,0.312 0.409,0.664 0.409,1.054c0,0.39 -0.19,0.742 -0.409,1.053c-1.373,1.932 -5.399,5.462 -7.2,6.964l-0.001,0.001c-0.424,0.354 -1.055,0.296 -1.408,-0.128Z"/>
+                                </svg>
+                                {/* icons.hackclub.com */}
+                            </button>
+                        }
+                    </main>
+                </div>
             </Show>
         </div>
     </>);
