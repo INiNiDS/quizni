@@ -1,6 +1,8 @@
 import {useState} from "react";
-import {Show, SignInButton} from "@clerk/react";
+import {Show, SignInButton, UserButton} from "@clerk/react";
 import {Sidebar} from "./components/Sidebar.jsx"
+import {Route, Routes} from "react-router";
+import HomePage from "./pages/HomePage.jsx";
 
 function App() {
     const [isSidebarOpen, setIsSidebarOpen] = useState(window.innerWidth >= 768);
@@ -25,6 +27,16 @@ function App() {
                 <div className={"flex min-h-screen"}>
                     <Sidebar on_close={() => setIsSidebarOpen(false)} is_open={isSidebarOpen}/>
                     <main className={"flex-1  p-6 md:p-10 relative"}>
+                        <h1 className={"text-[32px] sm:text-[40px] md:text-5xl lg:text-[64px] font-bold text-center mb-8"}>Quizni</h1>
+                        <Routes>
+                            <Route path={"/"} element={<HomePage/>}/>
+                            <Route path={"/create"} element={<div>Create Quiz</div>}/>
+                            <Route path={"/my-quizzes"} element={<HomePage/>}/>
+                            <Route path={"/profile"} element={<div>Create Quiz</div>}/>
+                            <Route path={"/quiz/:uuid"} element={<HomePage/>}/>
+                            <Route path={"/quiz/:uuid/leaderboard"} element={<div>Create Quiz</div>}/>
+                            <Route path={"/attempt/:uuid/"} element={<div>Create Quiz</div>}/>
+                        </Routes>
                         {
                             !isSidebarOpen && <button
                                 className={"absolute size-14 rounded-full flex items-center justify-center bg-[#090F53] border border-[#000000] text-white text-xs hover:brightness-125 transition cursor-pointer top-6 left-6 md:left-10 md:top-10"}
@@ -38,6 +50,11 @@ function App() {
                                 </svg>
                                 {/* icons.hackclub.com */}
                             </button>
+                        }
+                        {
+                            !isSidebarOpen && <div className={"absolute top-6 right-6 md:top-10 md:right-10"}>
+                                <UserButton showName={false}></UserButton>
+                            </div>
                         }
                     </main>
                 </div>

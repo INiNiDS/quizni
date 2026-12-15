@@ -27,7 +27,7 @@ export function Sidebar({on_close, is_open}) {
                          className={({isActive}) => `${isActive ? "text-3xl font-bold text-white underline underline-offset-8" : "text-2xl text-slate-300 hover:text-white transition"}}`}>Profile</NavLink>
             </nav>
             <div className={"mt-auto flex flex-col gap-4"}>
-                <NavLink to={"/create"} className={({isActive}) => `${isActive ? "w-0 opacity-0" : "w-64 opacity-100 text-2xl text-slate-300 hover:text-white transitio"}`}>+ Create Quiz</NavLink>
+                <NavLink to={"/create"} className={({isActive}) => `${isActive ? "w-0 opacity-0" : "w-full opacity-100 text-2xl text-slate-300 hover:text-white transition"}`}>+ Create Quiz</NavLink>
                 <UserButton showName={true}></UserButton>
             </div>
         </div>
