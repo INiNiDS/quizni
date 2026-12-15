@@ -1,3 +1,7 @@
+import {NavLink} from "react-router";
+import {UserButton} from "@clerk/react";
+
+// High Complexity Follow me here too TODO
 export function Sidebar({on_close, is_open}) {
     return <aside
         className={`bg-[#050A39] flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${is_open ? "w-64 border-r border-[#1623C1] opacity-100" : "w-0 border-r-0 opacity-0"}`}>
@@ -13,6 +17,19 @@ export function Sidebar({on_close, is_open}) {
                 </svg>
                 {/* icons.hackclub.com */}
             </button>
+            <nav className={"flex flex-col gap-4 mt-6"}>
+                <NavLink to={"/"} end={true}
+                         className={({isActive}) => `${isActive ? "text-3xl font-bold text-white underline underline-offset-8" : "text-2xl text-slate-300 hover:text-white transition"}}`}>Home</NavLink>
+                <NavLink to={"/my-quizzes"}
+                         className={({isActive}) => `${isActive ? "text-3xl font-bold text-white underline underline-offset-8" : "text-2xl text-slate-300 hover:text-white transition"}}`}> My
+                    Quizzes</NavLink> {/* Created by you. I'm just a chill guy who can improve your...*/}
+                <NavLink to={"/profile"}
+                         className={({isActive}) => `${isActive ? "text-3xl font-bold text-white underline underline-offset-8" : "text-2xl text-slate-300 hover:text-white transition"}}`}>Profile</NavLink>
+            </nav>
+            <div className={"mt-auto flex flex-col gap-4"}>
+                <NavLink to={"/create"} className={({isActive}) => `${isActive ? "w-0 opacity-0" : "w-64 opacity-100 text-2xl text-slate-300 hover:text-white transitio"}`}>+ Create Quiz</NavLink>
+                <UserButton showName={true}></UserButton>
+            </div>
         </div>
     </aside>
 

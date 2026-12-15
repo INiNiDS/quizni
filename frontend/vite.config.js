@@ -6,5 +6,10 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
     plugins: [react(), tailwindcss()],
     envDir: '..',
-    server: {allowedHosts: ['quizni.ininids.in.rs']}
+    server: {allowedHosts: ['quizni.ininids.in.rs']},
+    hmr: {
+        protocol: 'wss',
+        host: 'quizni.ininids.in.rs',
+        clientPort: 443
+    }
 })
