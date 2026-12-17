@@ -20,6 +20,7 @@ use sqlx::{Pool, Sqlite, migrate};
 use std::collections::{HashMap, HashSet};
 use std::env;
 use std::sync::Arc;
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing::{error, info, warn};
@@ -79,7 +80,7 @@ async fn main() -> Result<()> {
         .route("/attempts/{id}", axum::routing::get(get_detailed_attempt))
         .layer(ClerkLayer::new(key_cache, None, true))
         .layer(TraceLayer::new_for_http())
-        .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any))
+        .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers([AUTHORIZATION, CONTENT_TYPE]))
         .with_state(Arc::from(state));
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:6769").await?; // 0.0.0.0 for server
