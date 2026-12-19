@@ -1,7 +1,8 @@
 import {useEffect, useState} from "react";
 import {useAuth} from "@clerk/react";
+import {Link} from "react-router";
 
-function HomePage() {
+function HomePage({isSidebarOpen}) {
     const [quizzes, setQuizzes] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -36,7 +37,7 @@ function HomePage() {
         </div>
     }
     if (error) {
-        return <div className="flex min-h-[60vh] items-center justify-center px-4">
+        return <div className="flex flex-1 items-center justify-center px-4">
             <div
                 className="flex w-full max-w-2xl flex-col items-center justify-center gap-4 rounded-2xl border border-[#03073D] bg-[#15194A] px-6 py-12 text-center text-white sm:px-12 sm:py-16">
                 <h1 className="text-3xl font-bold sm:text-4xl md:text-5xl">
@@ -53,8 +54,42 @@ function HomePage() {
             </div>
         </div>
     }
+    if (quizzes.length === 0) {
+        return <div className="flex min-h-[60vh] items-center justify-center px-4">
+            <div
+                className="flex w-full max-w-2xl flex-col items-center justify-center gap-4 rounded-2xl border border-[#03073D] bg-[#15194A] px-6 py-12 text-center text-white sm:px-12 sm:py-16">
+                <h1 className="text-3xl font-bold sm:text-4xl md:text-5xl">
+                    Oops, there is a problem
+                </h1>
+                <p className="text-base text-white/90 sm:text-lg">There are no quizzes, but you can create one</p>
+                <Link to={"/create"}
+                      className={"flex h-10 w-51.25 items-center justify-center bg-[#131B73]/20 font-semibold text-white backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30 rounded-xl"}>Create
+                    Quiz</Link>
+                <p className="text-sm text-white/70 sm:text-base">
+                    Please contact{" "}
+                    <a href="mailto:ininids@ininids.in.rs" className="underline hover:text-white">
+                        ininids@ininids.in.rs
+                    </a>{" "}
+                    for more information
+                </p>
+            </div>
+        </div>
+    }
     return <div>
-
+        <div className={`grid gap-4 ${isSidebarOpen ? "max-w-7xl lg:grid-cols-3" : "w-full lg:grid-cols-4"} mx-auto grid-cols-1 md:grid-cols-2`}>
+            {quizzes.map(quiz => {
+                return <div key={quiz.uuid}
+                            className={"flex w-full max-w-2xl flex-col items-center  gap-4 rounded-2xl border border-[#03073D] bg-[#15194A] p-6 text-center text-white"}>
+                    <h2 className={"text-xl font-bold  md:text-2xl"}>{quiz.title}</h2>
+                    <div className={"mt-auto pt-6 flex flex-col gap-3 w-full items-center"}>
+                        <Link to={`/quiz/${quiz.uuid}`}
+                              className={"flex h-10 w-full items-center justify-center bg-[#131B73]/20 font-semibold text-white backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30 rounded-xl"}>Start</Link>
+                        <Link to={`/quiz/${quiz.uuid}/leaderboard`}
+                              className={"flex h-10 w-full items-center justify-center bg-[#0F1444] font-semibold text-white transition hover:bg-[#131B73] rounded-xl"}>Leaderboard</Link>
+                    </div>
+                </div>
+            })}
+        </div>
     </div>
 }
 

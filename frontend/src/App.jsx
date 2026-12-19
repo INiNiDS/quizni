@@ -29,11 +29,11 @@ function App() {
                     <main className={"flex-1  p-6 md:p-10 relative"}>
                         <h1 className={"text-[32px] sm:text-[40px] md:text-5xl lg:text-[64px] font-bold text-center mb-8"}>Quizni</h1>
                         <Routes>
-                            <Route path={"/"} element={<HomePage/>}/>
+                            <Route path={"/"} element={<HomePage isSidebarOpen={isSidebarOpen}/>}/>
                             <Route path={"/create"} element={<div>Create Quiz</div>}/>
-                            <Route path={"/my-quizzes"} element={<HomePage/>}/>
+                            <Route path={"/my-quizzes"} element={<HomePage isSidebarOpen={isSidebarOpen}/>}/>
                             <Route path={"/profile"} element={<div>Create Quiz</div>}/>
-                            <Route path={"/quiz/:uuid"} element={<HomePage/>}/>
+                            <Route path={"/quiz/:uuid"} element={<HomePage isSidebarOpen={isSidebarOpen}/>}/>
                             <Route path={"/quiz/:uuid/leaderboard"} element={<div>Create Quiz</div>}/>
                             <Route path={"/attempt/:uuid/"} element={<div>Create Quiz</div>}/>
                         </Routes>
