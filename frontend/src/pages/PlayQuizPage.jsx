@@ -105,28 +105,83 @@ function PlayQuizPage({isSidebarOpen}) {
             </div>
         </div>
     }
+
+    const handleSubmit = async () => {
+        if (!submitting) {
+            if (Object.keys(selectedAnswers).length === quiz.questions.length) {
+                const answers = Object.keys(selectedAnswers).map(([question_id, answer_id]) => {
+                    return {question_id: Number(question_id), answer_id: answer_id}
+                })
+                const nickname = user?.username || "Player" // basically it should take username from clerk, as in settings it set like you need username in registration always
+                setSubmitError(null)
+                setSubmitting(true)
+                try {
+                    const token = await getToken();
+                    const response = await fetch(`${import.meta.env.VITE_API_KEY}/quizzes/${uuid}/submitAnswers`, {
+                        headers: {
+                            Authorization: "Bearer " + token, "Content-Type": "application/json",
+                        }, method: "POST", body: JSON.stringify({nickname, answers})
+                    })
+                    if (response.status) {
+                        setAlreadyCompleted(true)
+                    }
+                    if (!response.ok) {
+                        throw new Error(`Something went wrong: ${response.status}`)
+                    }
+                    const attempt = await response.json()
+                    navigate(`/attempt/${attempt.uuid}`)
+                } catch (error) {
+                    setSubmitError(error)
+                } finally {
+                    setSubmitting(false)
+                }
+            } else {
+                setSubmitError("Answer on all questions.");
+                return;
+            }
+        }
+    }
     return <div>
         <h2 className={"text-white text-center text-xl md:text-2xl"}>{quiz.title}</h2>
         <div className={"flex flex-1 items-center justify-center p-4 flex-col gap-6 max-w-4xl w-full mx-auto"}>
-            {quiz.questions.map(
-                question => {
-                    return <div
-                        className={"flex w-full flex-col items-center justify-center gap-4 rounded-2xl  border-[#03073D] bg-[#15194A] px-6 py-12 text-center text-white sm:px-12 sm:py-16 border"} key={question.id}>
-                        <p className={"text-base sm:text-lg"}>{question.title}</p>
-                        <div className={`grid gap-4 w-full mx-auto grid-cols-1  lg:grid-cols-2`}>
-                            {question.answers.map(
-                                answer => {
-                                    return <button type={"button"} className={"flex min-h-12 py-3 px-4 w-full items-center justify-center bg-[#0F1444] font-semibold text-white transition hover:bg-[#131B73] rounded-xl cursor-pointer"} key={answer.id}>
-                                        {answer.text}
-                                    </button>
-                                }
-                            )}
-                        </div>
+            {quiz.questions.map(question => {
+                return <div
+                    className={"flex w-full flex-col items-center justify-center gap-4 rounded-2xl  border-[#03073D] bg-[#15194A] px-6 py-12 text-center text-white sm:px-12 sm:py-16 border"}
+                    key={question.id}>
+                    <p className={"text-base sm:text-lg"}>{question.title}</p>
+                    <div className={`grid gap-4 w-full mx-auto grid-cols-1  lg:grid-cols-2`}>
+                        {question.answers.map(answer => {
+                            return <button type={"button"}
+                                           className={"flex min-h-12 py-3 px-4 w-full items-center justify-center bg-[#0F1444] font-semibold text-white transition hover:bg-[#131B73] rounded-xl cursor-pointer"}
+                                           key={answer.id}>
+                                {answer.text}
+                            </button>
+                        })}
                     </div>
-                }
-            )}
-
+                </div>
+            })}
         </div>
+        <button
+            className={"flex min-h-12 py-3 px-4 w-52 items-center justify-center bg-[#0F1444] font-semibold text-white transition hover:bg-[#131B73] rounded-xl cursor-pointer mx-auto"}
+            onClick={handleSubmit}>
+            Submit
+        </button>
+        {submitError != null && <div className="flex flex-1 items-center justify-center px-4 mt-6">
+            <div
+                className="flex w-full max-w-2xl flex-col items-center justify-center gap-4 rounded-2xl border border-[#03073D] bg-[#15194A] px-6 py-12 text-center text-white sm:px-12 sm:py-16">
+                <h1 className="text-3xl font-bold sm:text-4xl md:text-5xl">
+                    Oops, there is a problem
+                </h1>
+                <p className="text-base text-white/90 sm:text-lg">{submitError}</p>
+                <p className="text-sm text-white/70 sm:text-base">
+                    Please contact{" "}
+                    <a href="mailto:ininids@ininids.in.rs" className="underline hover:text-white">
+                        ininids@ininids.in.rs
+                    </a>{" "}
+                    for more information
+                </p>
+            </div>
+        </div>}
     </div>
 }
 
