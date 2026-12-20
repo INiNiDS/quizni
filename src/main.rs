@@ -481,7 +481,7 @@ async fn get_or_create_user(state: &AppState, clerk_id: &str) -> Result<User, St
                 error!("Oops there is problem while getting user: {err}");
                 StatusCode::UNAUTHORIZED
             })?;
-        sqlx::query_as("INSERT INTO users (username, clerk_id) VALUES (?, ?) RETURNING *")
+        sqlx::query_as("INSERT INTO users (username, clerk_id) VALUES (?, ?) ON CONFLICT (clerk_id) DO UPDATE SET username = excluded.username RETURNING * ")
             .bind(
                 clerk_user
                     .username
