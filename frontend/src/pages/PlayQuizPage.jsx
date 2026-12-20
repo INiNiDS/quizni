@@ -109,7 +109,7 @@ function PlayQuizPage({isSidebarOpen}) {
     const handleSubmit = async () => {
         if (!submitting) {
             if (Object.keys(selectedAnswers).length === quiz.questions.length) {
-                const answers = Object.keys(selectedAnswers).map(([question_id, answer_id]) => {
+                const answers = Object.entries(selectedAnswers).map(([question_id, answer_id]) => {
                     return {question_id: Number(question_id), answer_id: answer_id}
                 })
                 const nickname = user?.username || "Player" // basically it should take username from clerk, as in settings it set like you need username in registration always
@@ -117,12 +117,12 @@ function PlayQuizPage({isSidebarOpen}) {
                 setSubmitting(true)
                 try {
                     const token = await getToken();
-                    const response = await fetch(`${import.meta.env.VITE_API_KEY}/quizzes/${uuid}/submitAnswers`, {
+                    const response = await fetch(`${import.meta.env.VITE_API_URL}/quizzes/${uuid}/submit_answers`, {
                         headers: {
                             Authorization: "Bearer " + token, "Content-Type": "application/json",
                         }, method: "POST", body: JSON.stringify({nickname, answers})
                     })
-                    if (response.status) {
+                    if (response.status === 409) {
                         setAlreadyCompleted(true)
                     }
                     if (!response.ok) {
@@ -131,7 +131,7 @@ function PlayQuizPage({isSidebarOpen}) {
                     const attempt = await response.json()
                     navigate(`/attempt/${attempt.uuid}`)
                 } catch (error) {
-                    setSubmitError(error)
+                    setSubmitError(error.message)
                 } finally {
                     setSubmitting(false)
                 }
@@ -151,9 +151,16 @@ function PlayQuizPage({isSidebarOpen}) {
                     <p className={"text-base sm:text-lg"}>{question.title}</p>
                     <div className={`grid gap-4 w-full mx-auto grid-cols-1  lg:grid-cols-2`}>
                         {question.answers.map(answer => {
+                            const isSelected = selectedAnswers[question.id] === answer.id;
                             return <button type={"button"}
-                                           className={"flex min-h-12 py-3 px-4 w-full items-center justify-center bg-[#0F1444] font-semibold text-white transition hover:bg-[#131B73] rounded-xl cursor-pointer"}
-                                           key={answer.id}>
+                                           className={`${isSelected ? " bg-[#131B73]/20 font-semibold backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30 " : " py-3 px-4i bg-[#0F1444] font-semibold  transition hover:bg-[#131B73] cursor-pointer"} flex min-h-12 w-full items-center justify-center rounded-xl text-white`}
+                                           key={answer.id} onClick={() => {
+                                setSelectedAnswers(prev => (
+                                    {
+                                        ...prev, [question.id]: answer.id
+                                    }
+                                ))
+                            }}>
                                 {answer.text}
                             </button>
                         })}
