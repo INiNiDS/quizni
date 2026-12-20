@@ -1,6 +1,7 @@
 import {Link, useParams} from "react-router";
 import {useEffect, useState} from "react";
 import {useAuth, useUser} from "@clerk/react";
+import {toWordsOrdinal} from "number-to-words";
 
 function LeaderboardPage() {
     const {uuid} = useParams();
@@ -97,8 +98,9 @@ function LeaderboardPage() {
             </div>
         </div>
     }
-
-    const isCompleted = attempts.some(a => a.nickname === user.username);
+    const myIndex = attempts.findIndex(a => a.nickname === user.username);
+    const isCompleted = myIndex !== -1;
+    const myRank = myIndex + 1;
     const playBtn = "flex h-10 items-center justify-center bg-[#131B73]/20 font-semibold text-white backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30 rounded-xl"
     return <div>
         <div className={"relative mx-auto w-fit"}>
@@ -109,12 +111,18 @@ function LeaderboardPage() {
                 <h2 className={"text-base font-bold md:text-xl "}> {quiz.author}</h2>
             </div>
         </div>
-        {!isCompleted && attempts.length > 0 ? <div className={"mx-auto mt-8 w-40 md:w-52"}>
-            <Link to={`/quiz/${uuid}/`}
-                  className={`${playBtn} w-full`}>Play</Link>
-        </div> : <div >
-
-        </div>}
+        {attempts.length > 0 && (!isCompleted ? <div className={"mx-auto mt-8 w-40 md:w-52"}>
+                <Link to={`/quiz/${uuid}/`}
+                      className={`${playBtn} w-full`}>Play</Link>
+            </div> : <div
+                className={"mx-auto mt-8 w-40 md:w-52 flex max-w-2xl items-center justify-center gap-1 rounded-2xl border-2 border-[#03073D] bg-[#15194A] text-center text-white p-1"}>
+                <div className={"bg-[#1107a6] px-1 py-0.5 rounded-xl font-tektur"}>
+                    YOU
+                </div>
+                is
+                <div className={"font-bold"}> {toWordsOrdinal(myRank)} </div>
+            </div>
+        )}
         {attempts.length === 0 ? <div>
             <div className="mt-8 flex flex-1 items-center justify-center px-4">
                 <div
@@ -131,10 +139,11 @@ function LeaderboardPage() {
             </div>
         </div> : <div className="mx-auto mt-8 flex w-full max-w-2xl flex-col gap-3 px-4">
             {attempts.map((attempt, i) => {
-                const isMe = attempt.nickname === user.username
-                return <div
+                const isMe = attempt.nickname === user.uersername
+                return <Link
+                    to={`/attempt/${attempt.uuid}/`}
                     key={attempt.uuid}
-                    className={`flex h-12 w-full items-center justify-between rounded-xl bg-[#0F1444]/20 px-4 font-tektur font-semibold text-white backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30 ${isMe ? "border-4 border-[#120b8c]" : ""}`}
+                    className={`flex h-12 w-full items-center justify-between rounded-xl bg-[#0F1444]/20 px-4 font-tektur font-semibold text-white backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30 cursor-pointer ${isMe ? "border-4 border-[#120b8c]" : ""}`}
                 >
                     <div className="flex items-baseline gap-3">
                         <span className="text-sm text-white/50 md:text-base">{i + 1}</span>
@@ -145,8 +154,9 @@ function LeaderboardPage() {
                     </div>
 
 
-                    <span className="text-base font-bold md:text-xl">{attempt.correct_answers}</span>
-                </div>
+                    <span
+                        className="text-base font-bold md:text-xl">{attempt.correct_answers}/{quiz.question_count}</span>
+                </Link>
             })}
         </div>}
     </div>
