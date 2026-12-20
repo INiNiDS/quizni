@@ -81,6 +81,14 @@ function HomePage({isSidebarOpen}) {
                 return <div key={quiz.uuid}
                             className={"flex w-full max-w-2xl flex-col items-center  gap-4 rounded-2xl border border-[#03073D] bg-[#15194A] p-6 text-center text-white"}>
                     <h2 className={"text-xl font-bold  md:text-2xl"}>{quiz.title}</h2>
+                    <div className={"h-px w-full bg-white/10"}></div>
+                    <div className="flex items-center justify-between w-full">
+                        <h2 className={"text-base font-bold  md:text-xl"}>{quiz.question_count} {quiz.question_count === 1 ? "question" : "questions"}</h2>
+                        <div className={"ml-auto font-tektur gap-1 flex items-baseline"}>
+                            <h2 className={"text-sm text-white/60  md:text-base"}>by</h2>
+                            <h2 className={"text-base font-bold md:text-xl "}> {quiz.author}</h2>
+                        </div>
+                    </div>
                     <div className={"mt-auto pt-6 flex flex-col gap-3 w-full items-center"}>
                         <Link to={`/quiz/${quiz.uuid}`}
                               className={"flex h-10 w-full items-center justify-center bg-[#131B73]/20 font-semibold text-white backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30 rounded-xl"}>Start</Link>
