@@ -100,7 +100,7 @@ function LeaderboardPage() {
         <div className={"relative mx-auto w-fit"}>
             <h2 className={"text-white text-center text-xl md:text-2xl"}>{quiz.title}</h2>
             <div
-                className={" absolute -mt-3 ml-1 origin-left top-full left-full whitespace-nowrap flex -rotate-6 self-end font-tektur gap-1"}>
+                className={"-mt-0.5 flex -rotate-3 items-baseline justify-end gap-1 whitespace-nowrap font-tektur md:absolute md:left-full md:top-full md:-mt-3 md:ml-1 md:origin-left md:-rotate-6 md:justify-start"}>
                 <h2 className={"text-sm text-white/60  md:text-base"}>by</h2>
                 <h2 className={"text-base font-bold md:text-xl "}> {quiz.author}</h2>
             </div>
@@ -119,7 +119,20 @@ function LeaderboardPage() {
                         to home</Link>
                 </div>
             </div>
-        </div> : <div></div>}
+        </div> : <div className="mx-auto mt-8 flex w-full max-w-2xl flex-col gap-3 px-4">
+            {attempts.map((attempt, i) => (
+                <div
+                    key={attempt.uuid}
+                    className="flex h-12 w-full items-center justify-between rounded-xl bg-[#0F1444]/20 px-4 font-tektur font-semibold text-white backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30"
+                >
+                    <div className="flex items-baseline gap-3">
+                        <span className="text-sm text-white/50 md:text-base">{i + 1}</span>
+                        <span className="text-base font-bold md:text-xl">{attempt.nickname}</span>
+                    </div>
+                    <span className="text-base font-bold md:text-xl">{attempt.correct_answers}</span>
+                </div>
+            ))}
+        </div>}
     </div>
 }
 
