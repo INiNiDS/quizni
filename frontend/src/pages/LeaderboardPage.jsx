@@ -1,6 +1,6 @@
 import {Link, useParams} from "react-router";
 import {useEffect, useState} from "react";
-import {useAuth} from "@clerk/react";
+import {useAuth, useUser} from "@clerk/react";
 
 function LeaderboardPage() {
     const {uuid} = useParams();
@@ -10,6 +10,7 @@ function LeaderboardPage() {
     const [loading, setLoading] = useState(true)
     const [notExisted, setNotExisted] = useState(null)
     const {getToken} = useAuth();
+    const {user} = useUser();
     useEffect(() => {
         async function fetchQuizAndAttempts() {
             try {
@@ -96,6 +97,9 @@ function LeaderboardPage() {
             </div>
         </div>
     }
+
+    const isCompleted = attempts.some(a => a.nickname === user.username);
+    const playBtn = "flex h-10 items-center justify-center bg-[#131B73]/20 font-semibold text-white backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30 rounded-xl"
     return <div>
         <div className={"relative mx-auto w-fit"}>
             <h2 className={"text-white text-center text-xl md:text-2xl"}>{quiz.title}</h2>
@@ -105,6 +109,12 @@ function LeaderboardPage() {
                 <h2 className={"text-base font-bold md:text-xl "}> {quiz.author}</h2>
             </div>
         </div>
+        {!isCompleted && attempts.length > 0 ? <div className={"mx-auto mt-8 w-40 md:w-52"}>
+            <Link to={`/quiz/${uuid}/`}
+                  className={`${playBtn} w-full`}>Play</Link>
+        </div> : <div >
+
+        </div>}
         {attempts.length === 0 ? <div>
             <div className="mt-8 flex flex-1 items-center justify-center px-4">
                 <div
@@ -113,25 +123,31 @@ function LeaderboardPage() {
                         Nobody completed that quiz yet, be first!
                     </h1>
                     <Link to={`/quiz/${uuid}/`}
-                          className={"flex h-10 w-full items-center justify-center bg-[#131B73]/20 font-semibold text-white backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30 rounded-xl"}>Play</Link>
+                          className={`${playBtn} w-full mt-4`}>Play</Link>
                     <Link to={`/`}
                           className={"flex h-10 w-full items-center justify-center bg-[#0F1444] font-semibold text-white transition hover:bg-[#131B73] rounded-xl"}>Go
                         to home</Link>
                 </div>
             </div>
         </div> : <div className="mx-auto mt-8 flex w-full max-w-2xl flex-col gap-3 px-4">
-            {attempts.map((attempt, i) => (
-                <div
+            {attempts.map((attempt, i) => {
+                const isMe = attempt.nickname === user.username
+                return <div
                     key={attempt.uuid}
-                    className="flex h-12 w-full items-center justify-between rounded-xl bg-[#0F1444]/20 px-4 font-tektur font-semibold text-white backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30"
+                    className={`flex h-12 w-full items-center justify-between rounded-xl bg-[#0F1444]/20 px-4 font-tektur font-semibold text-white backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30 ${isMe ? "border-4 border-[#120b8c]" : ""}`}
                 >
                     <div className="flex items-baseline gap-3">
                         <span className="text-sm text-white/50 md:text-base">{i + 1}</span>
                         <span className="text-base font-bold md:text-xl">{attempt.nickname}</span>
+                        {isMe && <div className={"bg-[#1107a6] px-1 py-0.5 rounded-xl"}>
+                            YOU
+                        </div>}
                     </div>
+
+
                     <span className="text-base font-bold md:text-xl">{attempt.correct_answers}</span>
                 </div>
-            ))}
+            })}
         </div>}
     </div>
 }
