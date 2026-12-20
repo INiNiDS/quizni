@@ -93,7 +93,7 @@ async fn main() -> Result<()> {
 
 async fn get_quizzes(State(state): State<Arc<AppState>>) -> Result<Json<Vec<QuizInfo>>, StatusCode> {
     info!("Trying to get quizzes from db...");
-    let quizzes = sqlx::query_as("SELECT quizs.id, quizs.title users.username AS author, (COUNT(*) FROM questions  WHERE questions.quiz_id = quizs.id) AS question_count FROM quizs JOIN users ON quizs.user_id = user.id") // OMG it was easy...
+    let quizzes = sqlx::query_as("SELECT quizs.uuid, quizs.title,  users.username AS author, (SELECT COUNT(*) FROM questions  WHERE questions.quiz_id = quizs.id) AS question_count FROM quizs JOIN users ON quizs.user_id = users.id") // OMG it was easy...
         .fetch_all(&state.pool)
         .await
         .map_err(|err| {
@@ -471,7 +471,7 @@ async fn get_quiz_info(
     Path(uuid): Path<String>,
 ) -> Result<Json<QuizInfo>, StatusCode> {
     info!("Trying to get quiz info from db...");
-    let quiz: QuizInfo = sqlx::query_as("SELECT quizs.id, quizs.title users.username AS author, (COUNT(*) FROM questions  WHERE questions.quiz_id = quizs.id) AS question_count FROM quizs JOIN users ON quizs.user_id = user.id WHERE quizs.uuid = ?")
+    let quiz: QuizInfo = sqlx::query_as("SELECT quizs.uuid, quizs.title, users.username AS author, (SELECT COUNT(*) FROM questions  WHERE questions.quiz_id = quizs.id) AS question_count FROM quizs JOIN users ON quizs.user_id = users.id WHERE quizs.uuid = ?")
         .bind(uuid)
         .fetch_optional(&state.pool)
         .await
