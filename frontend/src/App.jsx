@@ -26,9 +26,9 @@ function App() {
                 </div>
             </Show>
             <Show when="signed-in">
-                <div className={"flex min-h-screen"}>
+                <div className={"flex h-screen overflow-hidden"}>
                     <Sidebar on_close={() => setIsSidebarOpen(false)} is_open={isSidebarOpen}/>
-                    <main className={"flex-1  p-6 md:p-10 relative"}>
+                    <main className={"flex-1  p-6 md:p-10 relative h-full overflow-y-auto"}>
                         <h1 className={"text-[32px] sm:text-[40px] md:text-5xl lg:text-[64px] font-bold text-center mb-8"}>Quizni</h1>
                         <Routes>
                             <Route path={"/"} element={<HomePage isSidebarOpen={isSidebarOpen}/>}/>

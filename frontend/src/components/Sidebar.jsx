@@ -1,10 +1,9 @@
 import {NavLink} from "react-router";
 import {UserButton} from "@clerk/react";
 
-// High Complexity Follow me here too TODO
 export function Sidebar({on_close, is_open}) {
     return <aside
-        className={`bg-[#050A39] flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${is_open ? "w-64 border-r border-[#1623C1] opacity-100" : "w-0 border-r-0 opacity-0"}`}>
+        className={`fixed inset-y-0 left-0 z-50 md:static h-full bg-[#050A39] flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${is_open ? "w-64 border-r border-[#1623C1] opacity-100" : "w-0 border-r-0 opacity-0"}`}>
         <div className={"w-64 h-full flex flex-col p-6"}>
             <button
                 className={"self-end size-14 rounded-full flex items-center justify-center bg-[#090F53] border border-[#000000] text-white text-xs hover:brightness-125 transition cursor-pointer"}
