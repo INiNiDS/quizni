@@ -5,12 +5,13 @@ import {useAuth} from "@clerk/react";
 function LeaderboardPage() {
     const {uuid} = useParams();
     const [attempts, setAttempts] = useState(null)
+    const [quiz, setQuiz] = useState(null)
     const [error, setError] = useState(null)
     const [loading, setLoading] = useState(true)
     const [notExisted, setNotExisted] = useState(null)
     const {getToken} = useAuth();
     useEffect(() => {
-        async function fetchQuiz() {
+        async function fetchQuizAndAttempts() {
             try {
                 const token = await getToken();
                 const response = await fetch(`${import.meta.env.VITE_API_URL}/quizzes/${uuid}/leaderboard`, {
@@ -27,6 +28,21 @@ function LeaderboardPage() {
                     }
                 }
                 setAttempts(await response.json());
+
+                const response_quiz = await fetch(`${import.meta.env.VITE_API_URL}/quizzes/${uuid}/info`, {
+                    headers: {
+                        Authorization: "Bearer " + token
+                    }
+                });
+                if (!response_quiz.ok) {
+                    if (response_quiz.status === 404) {
+                        setNotExisted(true)
+                        return;
+                    } else {
+                        throw new Error(`Couldn't get quiz: ${response_quiz.status}`);
+                    }
+                }
+                setQuiz(await response_quiz.json());
             } catch (err) {
                 setError(err.message);
             } finally {
@@ -34,7 +50,7 @@ function LeaderboardPage() {
             }
         }
 
-        fetchQuiz();
+        fetchQuizAndAttempts();
     }, [uuid]);
     if (loading) {
         return <div className="flex h-screen items-center justify-center">
@@ -80,7 +96,14 @@ function LeaderboardPage() {
             </div>
         </div>
     }
-    return <div>Leaderboard</div>
+    return <div className="w-fit mx-auto relative">
+        <h2 className={"text-white text-center text-xl md:text-2xl"}>{quiz.title}</h2>
+        <div
+            className={" absolute -mt-3 ml-1 origin-left top-full left-full whitespace-nowrap flex -rotate-6 self-end font-tektur gap-1"}>
+            <h2 className={"text-sm text-white/60  md:text-base"}>by</h2>
+            <h2 className={"text-base font-bold md:text-xl "}> {quiz.author}</h2>
+        </div>
+    </div>
 }
 
 export default LeaderboardPage;
