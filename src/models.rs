@@ -142,5 +142,5 @@ pub struct QuizInfo {
     pub uuid: String,
     pub title: String,
     pub author: String,
-    pub questions_count: i64
+    pub question_count: i64
 }
