@@ -4,6 +4,7 @@ import {Sidebar} from "./components/Sidebar.jsx"
 import {Route, Routes} from "react-router";
 import HomePage from "./pages/HomePage.jsx";
 import PlayQuizPage from "./pages/PlayQuizPage.jsx";
+import LeaderboardPage from "./pages/LeaderboardPage.jsx";
 
 function App() {
     const [isSidebarOpen, setIsSidebarOpen] = useState(window.innerWidth >= 768);
@@ -35,7 +36,7 @@ function App() {
                             <Route path={"/my-quizzes"} element={<HomePage isSidebarOpen={isSidebarOpen}/>}/>
                             <Route path={"/profile"} element={<div>Create Quiz</div>}/>
                             <Route path={"/quiz/:uuid"} element={<PlayQuizPage isSidebarOpen={isSidebarOpen}/>}/>
-                            <Route path={"/quiz/:uuid/leaderboard"} element={<div>Create Quiz</div>}/>
+                            <Route path={"/quiz/:uuid/leaderboard"} element={<LeaderboardPage/>}/>
                             <Route path={"/attempt/:uuid/"} element={<div>Create Quiz</div>}/>
                         </Routes>
                         {
