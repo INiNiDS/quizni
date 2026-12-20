@@ -136,3 +136,11 @@ pub struct AttemptDetails {
     pub score: i64,
     pub question: Vec<ReviewQuestion>,
 }
+
+#[derive(FromRow, Serialize, Deserialize, Debug)]
+pub struct QuizInfo {
+    pub uuid: String,
+    pub title: String,
+    pub author: String,
+    pub questions_count: i64
+}

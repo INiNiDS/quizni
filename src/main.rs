@@ -1,12 +1,10 @@
 pub mod models;
 
-use crate::models::{
-    Answer, Attempt, AttemptAnswer, AttemptDetails, IncomingQuiz, PlayableQuestion, PlayableQuiz,
-    PublicAnswer, Question, ReviewAnswer, ReviewQuestion, SubmitAttempt, User,
-};
+use crate::models::{Answer, Attempt, AttemptAnswer, AttemptDetails, IncomingQuiz, PlayableQuestion, PlayableQuiz, PublicAnswer, Question, QuizInfo, ReviewAnswer, ReviewQuestion, SubmitAttempt, User};
 use anyhow::Result;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
 use axum::{Extension, Json, Router};
 use chrono::Utc;
 use clerk_rs::Clerk;
@@ -20,7 +18,6 @@ use sqlx::{Pool, Sqlite, migrate};
 use std::collections::{HashMap, HashSet};
 use std::env;
 use std::sync::Arc;
-use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing::{error, info, warn};
@@ -78,9 +75,15 @@ async fn main() -> Result<()> {
             axum::routing::get(get_leaderboard),
         )
         .route("/attempts/{id}", axum::routing::get(get_detailed_attempt))
+        .route("/quizzes/{uuid}/info", axum::routing::get(get_quiz_info))
         .layer(ClerkLayer::new(key_cache, None, true))
         .layer(TraceLayer::new_for_http())
-        .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers([AUTHORIZATION, CONTENT_TYPE]))
+        .layer(
+            CorsLayer::new()
+                .allow_origin(Any)
+                .allow_methods(Any)
+                .allow_headers([AUTHORIZATION, CONTENT_TYPE]),
+        )
         .with_state(Arc::from(state));
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:6769").await?; // 0.0.0.0 for server
@@ -88,9 +91,9 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-async fn get_quizzes(State(state): State<Arc<AppState>>) -> Result<Json<Vec<Quiz>>, StatusCode> {
+async fn get_quizzes(State(state): State<Arc<AppState>>) -> Result<Json<Vec<QuizInfo>>, StatusCode> {
     info!("Trying to get quizzes from db...");
-    let quizzes = sqlx::query_as("SELECT * FROM quizs")
+    let quizzes = sqlx::query_as("SELECT quizs.id, quizs.title users.username AS author, (COUNT(*) FROM questions  WHERE questions.quiz_id = quizs.id) AS question_count FROM quizs JOIN users ON quizs.user_id = user.id") // OMG it was easy...
         .fetch_all(&state.pool)
         .await
         .map_err(|err| {
@@ -233,7 +236,7 @@ async fn get_playable_quiz(
     Ok(Json(playable_quiz))
 }
 
-// High Complexity TODO
+// High Complexity TODO wait did i forgot about this?
 async fn submit_quiz_answers(
     Path(quiz_uuid): Path<String>,
     State(state): State<Arc<AppState>>,
@@ -461,6 +464,27 @@ async fn get_detailed_attempt(
     };
     info!("Detailed output created.");
     Ok(Json(details))
+}
+
+async fn get_quiz_info(
+    State(state): State<Arc<AppState>>,
+    Path(uuid): Path<String>,
+) -> Result<Json<QuizInfo>, StatusCode> {
+    info!("Trying to get quiz info from db...");
+    let quiz: QuizInfo = sqlx::query_as("SELECT quizs.id, quizs.title users.username AS author, (COUNT(*) FROM questions  WHERE questions.quiz_id = quizs.id) AS question_count FROM quizs JOIN users ON quizs.user_id = user.id WHERE quizs.uuid = ?")
+        .bind(uuid)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(|err| {
+            error!("Received Error from sqlx: {err}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?
+        .ok_or_else(|| {
+            warn!("Does not found some quiz that searched");
+            StatusCode::NOT_FOUND
+        })?;
+    info!("Got quiz: {}", quiz.uuid);
+    Ok(Json(quiz))
 }
 
 async fn get_or_create_user(state: &AppState, clerk_id: &str) -> Result<User, StatusCode> {
