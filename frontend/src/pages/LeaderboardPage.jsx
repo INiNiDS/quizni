@@ -24,7 +24,7 @@ function LeaderboardPage() {
                         setNotExisted(true)
                         return;
                     } else {
-                        throw new Error(`Couldn't get quiz: ${response.status}`);
+                        throw new Error(`Couldn't get leaderboard: ${response.status}`);
                     }
                 }
                 setAttempts(await response.json());
@@ -96,13 +96,30 @@ function LeaderboardPage() {
             </div>
         </div>
     }
-    return <div className="w-fit mx-auto relative">
-        <h2 className={"text-white text-center text-xl md:text-2xl"}>{quiz.title}</h2>
-        <div
-            className={" absolute -mt-3 ml-1 origin-left top-full left-full whitespace-nowrap flex -rotate-6 self-end font-tektur gap-1"}>
-            <h2 className={"text-sm text-white/60  md:text-base"}>by</h2>
-            <h2 className={"text-base font-bold md:text-xl "}> {quiz.author}</h2>
+    return <div>
+        <div className={"relative mx-auto w-fit"}>
+            <h2 className={"text-white text-center text-xl md:text-2xl"}>{quiz.title}</h2>
+            <div
+                className={" absolute -mt-3 ml-1 origin-left top-full left-full whitespace-nowrap flex -rotate-6 self-end font-tektur gap-1"}>
+                <h2 className={"text-sm text-white/60  md:text-base"}>by</h2>
+                <h2 className={"text-base font-bold md:text-xl "}> {quiz.author}</h2>
+            </div>
         </div>
+        {attempts.length === 0 ? <div>
+            <div className="mt-8 flex flex-1 items-center justify-center px-4">
+                <div
+                    className="flex w-full max-w-2xl flex-col items-center justify-center gap-4 rounded-2xl border border-[#03073D] bg-[#15194A] px-6 py-12 text-center text-white sm:px-12 sm:py-16">
+                    <h1 className="text-3xl font-bold sm:text-4xl md:text-5xl">
+                        Nobody completed that quiz yet, be first!
+                    </h1>
+                    <Link to={`/quiz/${uuid}/`}
+                          className={"flex h-10 w-full items-center justify-center bg-[#131B73]/20 font-semibold text-white backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30 rounded-xl"}>Play</Link>
+                    <Link to={`/`}
+                          className={"flex h-10 w-full items-center justify-center bg-[#0F1444] font-semibold text-white transition hover:bg-[#131B73] rounded-xl"}>Go
+                        to home</Link>
+                </div>
+            </div>
+        </div> : <div></div>}
     </div>
 }
 

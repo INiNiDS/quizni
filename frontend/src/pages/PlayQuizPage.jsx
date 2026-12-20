@@ -4,6 +4,7 @@ import {useAuth, useUser} from "@clerk/react";
 
 function PlayQuizPage({isSidebarOpen}) {
     const [quiz, setQuiz] = useState(null)
+    const [author, setAuthor] = useState(null)
     const [error, setError] = useState(null)
     const [loading, setLoading] = useState(true)
     const [alreadyCompleted, setAlreadyCompleted] = useState(false)
@@ -37,6 +38,24 @@ function PlayQuizPage({isSidebarOpen}) {
                     }
                 }
                 setQuiz(await response.json());
+
+                const response_info = await fetch(`${import.meta.env.VITE_API_URL}/quizzes/${uuid}/info`, {
+                    headers: {
+                        Authorization: "Bearer " + token
+                    }
+                });
+                if (!response_info.ok) {
+                    if (response_info.status === 404) {
+                        setNotExisted(true)
+                        return;
+                    } else if (response_info.status === 409) {
+                        setAlreadyCompleted(true)
+                        return;
+                    } else {
+                        throw new Error(`Couldn't get quiz info: ${response_info.status}`);
+                    }
+                }
+                setAuthor((await response_info.json()).author);
             } catch (err) {
                 setError(err.message);
             } finally {
@@ -142,7 +161,14 @@ function PlayQuizPage({isSidebarOpen}) {
         }
     }
     return <div>
-        <h2 className={"text-white text-center text-xl md:text-2xl"}>{quiz.title}</h2>
+        <div className={"relative mx-auto w-fit"}>
+            <h2 className={"text-white text-center text-xl md:text-2xl"}>{quiz.title}</h2>
+            <div
+                className={" absolute -mt-3 ml-1 origin-left top-full left-full whitespace-nowrap flex -rotate-6 self-end font-tektur gap-1"}>
+                <h2 className={"text-sm text-white/60  md:text-base"}>by</h2>
+                <h2 className={"text-base font-bold md:text-xl "}> {author}</h2>
+            </div>
+        </div>
         <div className={"flex flex-1 items-center justify-center p-4 flex-col gap-6 max-w-4xl w-full mx-auto"}>
             {quiz.questions.map(question => {
                 return <div
