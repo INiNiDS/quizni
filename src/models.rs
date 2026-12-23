@@ -135,6 +135,7 @@ pub struct AttemptDetails {
     pub nickname: String,
     pub score: i64,
     pub question: Vec<ReviewQuestion>,
+    pub quiz_uuid: String
 }
 
 #[derive(FromRow, Serialize, Deserialize, Debug)]

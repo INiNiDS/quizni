@@ -1,6 +1,9 @@
 pub mod models;
 
-use crate::models::{Answer, Attempt, AttemptAnswer, AttemptDetails, IncomingQuiz, PlayableQuestion, PlayableQuiz, PublicAnswer, Question, QuizInfo, ReviewAnswer, ReviewQuestion, SubmitAttempt, User};
+use crate::models::{
+    Answer, Attempt, AttemptAnswer, AttemptDetails, IncomingQuiz, PlayableQuestion, PlayableQuiz,
+    PublicAnswer, Question, QuizInfo, ReviewAnswer, ReviewQuestion, SubmitAttempt, User,
+};
 use anyhow::Result;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -91,7 +94,9 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-async fn get_quizzes(State(state): State<Arc<AppState>>) -> Result<Json<Vec<QuizInfo>>, StatusCode> {
+async fn get_quizzes(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<Vec<QuizInfo>>, StatusCode> {
     info!("Trying to get quizzes from db...");
     let quizzes = sqlx::query_as("SELECT quizs.uuid, quizs.title,  users.username AS author, (SELECT COUNT(*) FROM questions  WHERE questions.quiz_id = quizs.id) AS question_count FROM quizs JOIN users ON quizs.user_id = users.id") // OMG it was easy...
         .fetch_all(&state.pool)
@@ -455,12 +460,21 @@ async fn get_detailed_attempt(
             answers: ans,
         })
     }
+    let quiz: Quiz = sqlx::query_as("SELECT * FROM quizs WHERE id = ?")
+        .bind(&attempt.quiz_id)
+        .fetch_one(&state.pool)
+        .await
+        .map_err(|e| {
+            error!("Failed to fetch quiz:  {e}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
 
     let details = AttemptDetails {
         attempt_uuid,
         nickname: attempt.nickname,
         score: attempt.correct_answers,
         question: review_questions,
+        quiz_uuid: quiz.uuid
     };
     info!("Detailed output created.");
     Ok(Json(details))
