@@ -6,6 +6,7 @@ import HomePage from "./pages/HomePage.jsx";
 import PlayQuizPage from "./pages/PlayQuizPage.jsx";
 import LeaderboardPage from "./pages/LeaderboardPage.jsx";
 import DetailedAttemptPage from "./pages/DetailedAttemptPage.jsx";
+import NotFound from "./pages/NotFound.jsx";
 
 function App() {
     const [isSidebarOpen, setIsSidebarOpen] = useState(window.innerWidth >= 768);
@@ -39,6 +40,7 @@ function App() {
                             <Route path={"/quiz/:uuid"} element={<PlayQuizPage isSidebarOpen={isSidebarOpen}/>}/>
                             <Route path={"/quiz/:uuid/leaderboard"} element={<LeaderboardPage/>}/>
                             <Route path={"/attempt/:uuid/"} element={<DetailedAttemptPage/>}/>
+                            <Route path={"*"} element={<NotFound />}/>
                         </Routes>
                         {
                             !isSidebarOpen && <button
