@@ -179,7 +179,7 @@ function PlayQuizPage({isSidebarOpen}) {
                         {question.answers.map(answer => {
                             const isSelected = selectedAnswers[question.id] === answer.id;
                             return <button type={"button"}
-                                           className={`${isSelected ? " bg-[#0E4A0D]/20 font-semibold backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30 " : " py-3 px-4i bg-[#0F1444] font-semibold  transition hover:bg-[#131B73] cursor-pointer"} flex min-h-12 w-full items-center justify-center rounded-xl text-white`}
+                                           className={`${isSelected ? " bg-[#0E4A0D]/20 font-semibold backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)] transition hover:bg-[#131B73]/30 " : " py-3 px-4i bg-[#0F1444] font-semibold  transition hover:bg-[#131B73] cursor-pointer"} flex min-h-12 w-full items-center justify-center rounded-xl text-white last:odd:col-span-2`}
                                            key={answer.id} onClick={() => {
                                 setSelectedAnswers(prev => (
                                     {

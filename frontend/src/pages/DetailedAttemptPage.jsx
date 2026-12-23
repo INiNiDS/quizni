@@ -98,17 +98,43 @@ function DetailedAttemptPage() {
             </div>
         </div>
     }
-    return <div>
-        <div className={"relative mx-auto w-fit"}>
-            <h2 className={"text-white text-center text-xl md:text-2xl"}>{quiz.title}</h2>
-            <div
-                className={"-mt-0.5 flex -rotate-3 items-baseline justify-end gap-1 whitespace-nowrap font-tektur md:absolute md:left-full md:top-full md:-mt-3 md:ml-1 md:origin-left md:-rotate-6 md:justify-start"}>
-                <h2 className={"text-sm text-white/60  md:text-base"}>by</h2>
-                <h2 className={"text-base font-bold md:text-xl "}> {quiz.author}</h2>
+    return (
+        <div>
+            <div className={"relative mx-auto w-fit"}>
+                <h2 className={"text-white text-center text-xl md:text-2xl"}>{quiz.title}</h2>
+                <div
+                    className={"-mt-0.5 flex -rotate-3 items-baseline justify-end gap-1 whitespace-nowrap font-tektur md:absolute md:left-full md:top-full md:-mt-3 md:ml-1 md:origin-left md:-rotate-6 md:justify-start"}>
+                    <h2 className={"text-sm text-white/60 md:text-base"}>by</h2>
+                    <h2 className={"text-base font-bold md:text-xl"}>{quiz.author}</h2>
+                </div>
+            </div>
+
+            <div className="mx-auto mt-8 flex w-full max-w-2xl flex-col gap-3 px-4">
+                {attemptDetails.question.map((question, qIndex) => (
+                    <div
+                        key={question.uuid || question.id || qIndex}
+                        className="flex w-full max-w-4xl flex-col items-center justify-center gap-4 rounded-2xl border border-[#03073D] bg-[#15194A] px-6 py-12 text-center text-white sm:px-12 sm:py-16">
+                        <p className="text-sm text-white/90 sm:text-lg">{question.title}</p>
+                        <div className={"grid grid-cols-2 w-full gap-4"}>
+                            {question.answers.map((answer) => (
+                                <div
+                                    key={answer.uuid}
+                                    className={`flex min-h-12 items-center justify-center rounded-xl px-4 py-3 font-semibold text-white transition w-full last:odd:col-span-2 ${
+                                        answer.is_correct
+                                            ? "bg-[#0E4A0D]/70 border border-[#0E4A0D]/60"
+                                            : answer.is_chosen
+                                                ? "bg-[#BB1400]/70 border border-[#BB1400]/60"
+                                                : "bg-[#0F1444]"
+                                    }`}>
+                                    {answer.text}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                ))}
             </div>
         </div>
-
-    </div>
+    );
 }
 
 export default DetailedAttemptPage;
