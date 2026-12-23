@@ -20,6 +20,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::{Pool, Sqlite, migrate};
 use std::collections::{HashMap, HashSet};
 use std::env;
+use std::os::linux::raw::stat;
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
@@ -79,6 +80,7 @@ async fn main() -> Result<()> {
         )
         .route("/attempts/{id}", axum::routing::get(get_detailed_attempt))
         .route("/quizzes/{uuid}/info", axum::routing::get(get_quiz_info))
+        .route("/my_attempts/", axum::routing::get(get_my_attempts))
         .layer(ClerkLayer::new(key_cache, None, true))
         .layer(TraceLayer::new_for_http())
         .layer(
@@ -106,6 +108,25 @@ async fn get_quizzes(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
     info!("Got quizzes: {}", quizzes.len());
+    Ok(Json(quizzes))
+}
+
+
+async fn get_my_attempts(
+    State(state): State<Arc<AppState>>,
+    Extension(jwt): Extension<ClerkJwt>
+) -> Result<Json<Vec<Attempt>>, StatusCode> {
+    info!("Trying to get quizzes from db...");
+    let user = get_or_create_user(&state, &jwt.sub).await?;
+    let quizzes = sqlx::query_as("SELECT * FROM attempt WHERE user_id = ?")
+        .bind(user.id)
+        .fetch_all(&state.pool)
+        .await
+        .map_err(|err| {
+            error!("Received Error from sqlx: {err}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    info!("Got my attempts: {}", quizzes.len());
     Ok(Json(quizzes))
 }
 
