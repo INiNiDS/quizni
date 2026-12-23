@@ -1,12 +1,14 @@
 import {useEffect, useState} from "react";
-import {useAuth} from "@clerk/react";
+import {useAuth, useUser} from "@clerk/react";
 import {Link} from "react-router";
 
-function HomePage({isSidebarOpen}) {
+function HomePage({isSidebarOpen, onlyMine}) {
     const [quizzes, setQuizzes] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const {getToken} = useAuth();
+    const {user} = useUser();
+    const visibleQuizzes = onlyMine ? quizzes.filter((quiz) => quiz.author === user.username) : quizzes;
     useEffect(() => {
         async function load() {
             try {
@@ -54,7 +56,7 @@ function HomePage({isSidebarOpen}) {
             </div>
         </div>
     }
-    if (quizzes.length === 0) {
+    if (visibleQuizzes.length === 0) {
         return <div className="flex min-h-[60vh] items-center justify-center px-4">
             <div
                 className="flex w-full max-w-2xl flex-col items-center justify-center gap-4 rounded-2xl border border-[#03073D] bg-[#15194A] px-6 py-12 text-center text-white sm:px-12 sm:py-16">
@@ -77,7 +79,7 @@ function HomePage({isSidebarOpen}) {
     }
     return <div>
         <div className={`grid gap-4 ${isSidebarOpen ? "max-w-7xl lg:grid-cols-3" : "w-full lg:grid-cols-4"} mx-auto grid-cols-1 md:grid-cols-2`}>
-            {quizzes.map(quiz => {
+            {visibleQuizzes.map(quiz => {
                 return <div key={quiz.uuid}
                             className={"flex w-full max-w-2xl flex-col items-center  gap-4 rounded-2xl border border-[#03073D] bg-[#15194A] p-6 text-center text-white"}>
                     <h2 className={"text-xl font-bold  md:text-2xl"}>{quiz.title}</h2>
