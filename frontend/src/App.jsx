@@ -8,6 +8,7 @@ import LeaderboardPage from "./pages/LeaderboardPage.jsx";
 import DetailedAttemptPage from "./pages/DetailedAttemptPage.jsx";
 import NotFound from "./pages/NotFound.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
+import CreateQuizPage from "./pages/CreateQuizPage.jsx";
 
 function App() {
     const [isSidebarOpen, setIsSidebarOpen] = useState(window.innerWidth >= 768);
@@ -35,7 +36,7 @@ function App() {
                         <h1 className={"text-[32px] sm:text-[40px] md:text-5xl lg:text-[64px] font-bold text-center mb-8"}>Quizni</h1>
                         <Routes>
                             <Route path={"/"} element={<HomePage isSidebarOpen={isSidebarOpen} onlyMine={false} />}/>
-                            <Route path={"/create"} element={<div>Create Quiz</div>}/>
+                            <Route path={"/create"} element={<CreateQuizPage />}/>
                             <Route path={"/my-quizzes"} element={<HomePage isSidebarOpen={isSidebarOpen} onlyMine={true} />}/>
                             <Route path={"/quiz/:uuid"} element={<PlayQuizPage />}/>
                             <Route path={"/quiz/:uuid/leaderboard"} element={<LeaderboardPage/>}/>
