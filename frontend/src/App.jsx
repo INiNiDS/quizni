@@ -37,7 +37,7 @@ function App() {
                             <Route path={"/"} element={<HomePage isSidebarOpen={isSidebarOpen} onlyMine={false} />}/>
                             <Route path={"/create"} element={<div>Create Quiz</div>}/>
                             <Route path={"/my-quizzes"} element={<HomePage isSidebarOpen={isSidebarOpen} onlyMine={true} />}/>
-                            <Route path={"/quiz/:uuid"} element={<PlayQuizPage isSidebarOpen={isSidebarOpen}/>}/>
+                            <Route path={"/quiz/:uuid"} element={<PlayQuizPage />}/>
                             <Route path={"/quiz/:uuid/leaderboard"} element={<LeaderboardPage/>}/>
                             <Route path={"/attempt/:uuid/"} element={<DetailedAttemptPage/>}/>
                             <Route path={"/profile"} element={<ProfilePage isSidebarOpen={isSidebarOpen}/>}/>

@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import {Link, useNavigate, useParams} from "react-router";
 import {useAuth, useUser} from "@clerk/react";
 
-function PlayQuizPage({isSidebarOpen}) {
+function PlayQuizPage() {
     const [quiz, setQuiz] = useState(null)
     const [author, setAuthor] = useState(null)
     const [error, setError] = useState(null)
