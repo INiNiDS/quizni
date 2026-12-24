@@ -145,3 +145,14 @@ pub struct QuizInfo {
     pub author: String,
     pub question_count: i64
 }
+
+#[derive(FromRow, Serialize, Deserialize, Debug)]
+pub struct MyAttempt {
+    pub uuid: String,
+    pub correct_answers: i64,
+    pub question_count: i64,
+    pub datetime: i64,
+    pub quiz_uuid: String,
+    pub quiz_title: String,
+    pub quiz_author: String,
+}

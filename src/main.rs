@@ -1,9 +1,6 @@
 pub mod models;
 
-use crate::models::{
-    Answer, Attempt, AttemptAnswer, AttemptDetails, IncomingQuiz, PlayableQuestion, PlayableQuiz,
-    PublicAnswer, Question, QuizInfo, ReviewAnswer, ReviewQuestion, SubmitAttempt, User,
-};
+use crate::models::{Answer, Attempt, AttemptAnswer, AttemptDetails, IncomingQuiz, MyAttempt, PlayableQuestion, PlayableQuiz, PublicAnswer, Question, QuizInfo, ReviewAnswer, ReviewQuestion, SubmitAttempt, User};
 use anyhow::Result;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -20,7 +17,6 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::{Pool, Sqlite, migrate};
 use std::collections::{HashMap, HashSet};
 use std::env;
-use std::os::linux::raw::stat;
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
@@ -115,10 +111,24 @@ async fn get_quizzes(
 async fn get_my_attempts(
     State(state): State<Arc<AppState>>,
     Extension(jwt): Extension<ClerkJwt>
-) -> Result<Json<Vec<Attempt>>, StatusCode> {
-    info!("Trying to get quizzes from db...");
+) -> Result<Json<Vec<MyAttempt>>, StatusCode> {
+    info!("Trying to get attempts from db...");
     let user = get_or_create_user(&state, &jwt.sub).await?;
-    let quizzes = sqlx::query_as("SELECT * FROM attempt WHERE user_id = ?")
+    let attempts = sqlx::query_as("
+        SELECT
+            attempt.uuid,
+            attempt.correct_answers,
+            (SELECT COUNT(*) FROM questions WHERE questions.quiz_id = quizs.id) AS question_count,
+            attempt.datetime,
+            quizs.uuid AS quiz_uuid,
+            quizs.title AS quiz_title,
+            users.username AS quiz_author
+        FROM attempt
+        JOIN quizs ON quizs.id = attempt.quiz_id
+        JOIN users ON quizs.user_id = users.id
+        WHERE attempt.user_id = ?,
+        ORDER BY attempt.datetime DESC
+")
         .bind(user.id)
         .fetch_all(&state.pool)
         .await
@@ -126,8 +136,8 @@ async fn get_my_attempts(
             error!("Received Error from sqlx: {err}");
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
-    info!("Got my attempts: {}", quizzes.len());
-    Ok(Json(quizzes))
+    info!("Got my attempts: {}", attempts.len());
+    Ok(Json(attempts))
 }
 
 async fn create_quiz(
