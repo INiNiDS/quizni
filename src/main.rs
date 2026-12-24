@@ -126,7 +126,7 @@ async fn get_my_attempts(
         FROM attempt
         JOIN quizs ON quizs.id = attempt.quiz_id
         JOIN users ON quizs.user_id = users.id
-        WHERE attempt.user_id = ?,
+        WHERE attempt.user_id = ?
         ORDER BY attempt.datetime DESC
 ")
         .bind(user.id)
