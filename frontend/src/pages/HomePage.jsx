@@ -78,10 +78,14 @@ function HomePage({isSidebarOpen, onlyMine}) {
         </div>
     }
     return <div>
-        <div className={`grid gap-4 ${isSidebarOpen ? "max-w-7xl lg:grid-cols-3" : "w-full lg:grid-cols-4"} mx-auto grid-cols-1 md:grid-cols-2`}>
+        <div className={`mx-auto flex w-full ${isSidebarOpen ? "max-w-7xl" : ""} flex-wrap justify-center gap-4`}>
             {visibleQuizzes.map(quiz => {
                 return <div key={quiz.uuid}
-                            className={"flex w-full max-w-2xl flex-col items-center  gap-4 rounded-2xl border border-[#03073D] bg-[#15194A] p-6 text-center text-white"}>
+                            className={`flex w-full ${
+                                isSidebarOpen
+                                    ? "lg:w-[calc(33.333%-0.67rem)]" // 67?
+                                    : "lg:w-[calc(25%-0.75rem)]"
+                            } flex-col items-center  gap-4 rounded-2xl border border-[#03073D] bg-[#15194A] p-6 text-center text-white`}>
                     <h2 className={"text-xl font-bold  md:text-2xl"}>{quiz.title}</h2>
                     <div className={"h-px w-full bg-white/10"}></div>
                     <div className="flex items-center justify-between w-full">
