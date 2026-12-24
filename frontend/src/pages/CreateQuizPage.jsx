@@ -35,9 +35,9 @@ function CreateQuizPage() {
     }
 
     function handleNewQuestion() {
-        setQuestions([...questions].push({
-            title: "", answers: [{text: "", correct: true}, {text: "", correct: false},],
-        }));
+        setQuestions((prev) => [...prev, {
+            title: "", answers: [{text: "", correct: true}, {text: "", correct: false}]
+        }]);
     }
 
     function handleQuestionChange(newTitle, index) {
@@ -50,15 +50,17 @@ function CreateQuizPage() {
             <input className={"text-3xl text-center sm:text-4xl md:text-5xl outline-0"}
                    placeholder="Quiz Title" value={quizTitle} onChange={(e) => setQuizTitle(e.target.value)}/>
             {questions.map(({title, answers}, index) => (<div
-                    className={"flex w-full flex-col items-center justify-center gap-4 rounded-2xl  border-[#03073D] bg-[#15194A] px-6 py-12 text-center text-white sm:px-12 sm:py-16 border"}
-                    key={index}>
+                className={"flex w-full flex-col items-center justify-center gap-4 rounded-2xl  border-[#03073D] bg-[#15194A] px-6 py-12 text-center text-white sm:px-12 sm:py-16 border"}
+                key={index}>
                     <textarea
                         className={"resize-none text-base sm:text-lg outline-0 w-full overflow-hidden text-center items-center"}
                         value={title} onInput={(e) => {
                         e.target.style.height = "auto";
                         e.target.style.height = `${e.target.scrollHeight}px`
-                    }} rows={1} placeholder={"Some interesting question"} spellCheck={"false"} onChange={(text) => {handleQuestionChange(text.target.value, index)}} />
-                </div>))}
+                    }} rows={1} placeholder={"Some interesting question"} spellCheck={"false"} onChange={(text) => {
+                        handleQuestionChange(text.target.value, index)
+                    }}/>
+            </div>))}
             <button type={"button"}
                     className={"flex h-60 w-full  cursor-pointer items-center justify-center rounded-2xl border-2 border-[#03073D] bg-[#15194A]/20 bg-[linear-gradient(146deg,rgba(255,255,255,0.09)_0%,rgba(255,255,255,0.01)_45%,rgba(255,255,255,0.05)_100%)] text-xl font-semibold text-white backdrop-blur-xl shadow-[inset_1px_1px_1px_rgba(255,255,255,0.20),inset_2px_3px_12px_rgba(255,255,255,0.10),inset_-1px_-2px_8px_rgba(255,255,255,0.05),0_8px_24px_rgba(0,0,0,0.3)] transition hover:bg-[#15194A]/35"}
                     onClick={handleNewQuestion}>+
