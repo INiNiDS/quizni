@@ -57,6 +57,12 @@ function CreateQuizPage() {
         } : q));
     }
 
+    function handleNewAnswer(qIndex) {
+        setQuestions((prev) => prev.map((q, i) => (i === qIndex ? {
+            ...q, answers: [...q.answers, {text: "", correct: false}]
+        } : q)));
+    }
+
     return <div>
         <div className={"flex flex-col items-center justify-center gap-4 max-w-3xl mx-auto w-full px-4"}>
             <h2 className="text-3xl font-bold sm:text-4xl md:text-5xl text-white">Create Quiz</h2>
@@ -93,6 +99,11 @@ function CreateQuizPage() {
               className="w-full resize-none overflow-hidden text-center text-base sm:text-lg md:text-xl outline-0"/>
                         </div>
                     ))}
+                    <button type={"button"}
+                            className={"flex min-h-12 w-full  cursor-pointer items-center justify-center rounded-2xl border-2 border-[#03073D] bg-[#15194A]/20 bg-[linear-gradient(146deg,rgba(255,255,255,0.09)_0%,rgba(255,255,255,0.01)_45%,rgba(255,255,255,0.05)_100%)] text-xl font-semibold text-white backdrop-blur-xl shadow-[inset_1px_1px_1px_rgba(255,255,255,0.20),inset_2px_3px_12px_rgba(255,255,255,0.10),inset_-1px_-2px_8px_rgba(255,255,255,0.05),0_8px_24px_rgba(0,0,0,0.3)] transition hover:bg-[#15194A]/35 last:odd:col-span-2"}
+                            onClick={() => handleNewAnswer(index)}>+
+                        Answer
+                    </button>
                 </div>
             </div>))}
             <button type={"button"}
