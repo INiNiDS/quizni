@@ -44,13 +44,26 @@ function CreateQuizPage() {
         setQuestions((prev) => prev.map((q, i) => (i === index ? {...q, title: newTitle} : q)));
     }
 
+    function handleAnswerChange(newAnswer, qIndex, aIndex) {
+        setQuestions((prev) => prev.map((q, i) => (i === qIndex ? {
+            ...q, answers: q.answers.map((ans, j) => j === aIndex ? {...ans, text: newAnswer} : ans)
+        } : q)));
+    }
+
+    function handleAnswerCorrectChange(qIndex, aIndex) {
+        setQuestions((prev) => prev.map((q, i) => i === qIndex ? {
+            ...q,
+            answers: q.answers.map((ans, j) => ({...ans, correct: j === aIndex}))
+        } : q));
+    }
+
     return <div>
         <div className={"flex flex-col items-center justify-center gap-4 max-w-3xl mx-auto w-full px-4"}>
             <h2 className="text-3xl font-bold sm:text-4xl md:text-5xl text-white">Create Quiz</h2>
             <input className={"text-3xl text-center sm:text-4xl md:text-5xl outline-0"}
                    placeholder="Quiz Title" value={quizTitle} onChange={(e) => setQuizTitle(e.target.value)}/>
             {questions.map(({title, answers}, index) => (<div
-                className={"flex w-full flex-col items-center justify-center gap-4 rounded-2xl  border-[#03073D] bg-[#15194A] px-6 py-12 text-center text-white sm:px-12 sm:py-16 border"}
+                className={"flex w-full flex-col items-center justify-center gap-10 rounded-2xl  border-[#03073D] bg-[#15194A] px-6 py-12 text-center text-white sm:px-12 sm:py-16 border"}
                 key={index}>
                     <textarea
                         className={"resize-none text-base sm:text-lg outline-0 w-full overflow-hidden text-center items-center"}
@@ -60,6 +73,27 @@ function CreateQuizPage() {
                     }} rows={1} placeholder={"Some interesting question"} spellCheck={"false"} onChange={(text) => {
                         handleQuestionChange(text.target.value, index)
                     }}/>
+
+                <div className={"grid grid-cols-2 w-full gap-4"}>
+                    {answers.map(({title, correct}, aIndex) => (<div key={aIndex}
+                                                                     onClick={() => {
+                                                                         handleAnswerCorrectChange(index, aIndex);
+                                                                     }}
+                                                                     className={`${correct
+                                                                         ? "bg-[#0E4A0D]/20 backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)]"
+                                                                         : "bg-[#0F1444] hover:bg-[#131B73] cursor-pointer"
+                                                                     } flex min-h-12 w-full  items-center justify-center rounded-xl px-4 py-3 font-semibold text-white transition last:odd:col-span-2`}>
+    <textarea rows={1} placeholder="Interesting Answer" value={title}
+              onClick={(e) => e.stopPropagation()}
+              onInput={(e) => {
+                  e.target.style.height = "auto";
+                  e.target.style.height = `${e.target.scrollHeight}px`
+              }}
+              onChange={(e) => handleAnswerChange(e.target.value, index, aIndex)}
+              className="w-full resize-none overflow-hidden text-center text-base sm:text-lg md:text-xl outline-0"/>
+                        </div>
+                    ))}
+                </div>
             </div>))}
             <button type={"button"}
                     className={"flex h-60 w-full  cursor-pointer items-center justify-center rounded-2xl border-2 border-[#03073D] bg-[#15194A]/20 bg-[linear-gradient(146deg,rgba(255,255,255,0.09)_0%,rgba(255,255,255,0.01)_45%,rgba(255,255,255,0.05)_100%)] text-xl font-semibold text-white backdrop-blur-xl shadow-[inset_1px_1px_1px_rgba(255,255,255,0.20),inset_2px_3px_12px_rgba(255,255,255,0.10),inset_-1px_-2px_8px_rgba(255,255,255,0.05),0_8px_24px_rgba(0,0,0,0.3)] transition hover:bg-[#15194A]/35"}
