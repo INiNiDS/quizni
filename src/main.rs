@@ -26,6 +26,7 @@ use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
+use crate::error::AppError;
 
 struct AppState {
     pool: Pool<Sqlite>,
@@ -96,15 +97,11 @@ async fn main() -> Result<()> {
 
 async fn get_quizzes(
     State(state): State<Arc<AppState>>,
-) -> Result<Json<Vec<QuizInfo>>, StatusCode> {
+) -> Result<Json<Vec<QuizInfo>>, AppError> {
     info!("Trying to get quizzes from db...");
     let quizzes = sqlx::query_as("SELECT quizs.uuid, quizs.title,  users.username AS author, (SELECT COUNT(*) FROM questions  WHERE questions.quiz_id = quizs.id) AS question_count FROM quizs JOIN users ON quizs.user_id = users.id") // OMG it was easy...
         .fetch_all(&state.pool)
-        .await
-        .map_err(|err| {
-            error!("Received Error from sqlx: {err}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
+        .await?;
     info!("Got quizzes: {}", quizzes.len());
     Ok(Json(quizzes))
 }
@@ -113,7 +110,7 @@ async fn get_quizzes(
 async fn get_my_attempts(
     State(state): State<Arc<AppState>>,
     Extension(jwt): Extension<ClerkJwt>
-) -> Result<Json<Vec<MyAttempt>>, StatusCode> {
+) -> Result<Json<Vec<MyAttempt>>, AppError> {
     info!("Trying to get attempts from db...");
     let user = get_or_create_user(&state, &jwt.sub).await?;
     let attempts = sqlx::query_as("
@@ -133,11 +130,7 @@ async fn get_my_attempts(
 ")
         .bind(user.id)
         .fetch_all(&state.pool)
-        .await
-        .map_err(|err| {
-            error!("Received Error from sqlx: {err}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
+        .await?;
     info!("Got my attempts: {}", attempts.len());
     Ok(Json(attempts))
 }
@@ -534,24 +527,16 @@ async fn get_quiz_info(
     Ok(Json(quiz))
 }
 
-async fn get_or_create_user(state: &AppState, clerk_id: &str) -> Result<User, StatusCode> {
+async fn get_or_create_user(state: &AppState, clerk_id: &str) -> Result<User, AppError> {
     let user = sqlx::query_as("SELECT * FROM users WHERE clerk_id = ? ")
         .bind(&clerk_id)
         .fetch_optional(&state.pool)
-        .await
-        .map_err(|err| {
-            error!("Oops there is problem with getting user: {err}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
+        .await?;
     if let Some(user) = user {
         Ok(user)
     } else {
         let clerk_user = get_user(&state.clerk.config, clerk_id)
-            .await
-            .map_err(|err| {
-                error!("Oops there is problem while getting user: {err}");
-                StatusCode::UNAUTHORIZED
-            })?;
+            .await?;
         sqlx::query_as("INSERT INTO users (username, clerk_id) VALUES (?, ?) ON CONFLICT (clerk_id) DO UPDATE SET username = excluded.username RETURNING * ")
             .bind(
                 clerk_user

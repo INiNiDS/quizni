@@ -1,6 +1,8 @@
 use axum::http::StatusCode;
 use axum::Json;
 use axum::response::{IntoResponse, Response};
+use clerk_rs::apis::Error;
+use clerk_rs::apis::users_api::GetUserError;
 use thiserror::Error;
 use crate::models::ErrorResponse;
 
@@ -39,14 +41,64 @@ pub enum QuizValidationError {
 #[derive(Error, Debug)]
 pub enum AppError {
     #[error(transparent)]
-    Validation (#[from] QuizValidationError)
+    Validation (#[from] QuizValidationError),
+
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+
+    #[error("{0}")]
+    Conflict(String),
+
+    #[error("{0}")]
+    NotFound(String),
+
+    #[error("Clerk API Error: {0}")]
+    User(String)
+}
+
+impl<T: std::fmt::Debug> From<clerk_rs::apis::Error<T>> for AppError {
+    fn from(err: Error<T>) -> Self {
+        if let Error::ResponseError(ref resp) = err {
+            if resp.status.as_u16() == 404 {
+                return AppError::NotFound("User not found".to_string());
+            }
+        }
+
+        AppError::User(format!("{err:?}"))
+    }
 }
 
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let (status, message) = match &self {
-            AppError::Validation(err) => (StatusCode::BAD_REQUEST, err.to_string())
+            AppError::Validation(err) => (StatusCode::BAD_REQUEST, err.to_string()),
+            AppError::Database(err) => {
+                tracing::error!("DB error: {:?}", err);
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Something went wrong, please try again later or contact".to_string(),
+                )
+            }
+            AppError::Conflict(msg) => {
+                (
+                    StatusCode::CONFLICT,
+                    msg.clone()
+                )
+            }
+            AppError::NotFound(msg) => {
+                (
+                    StatusCode::CONFLICT,
+                    msg.clone()
+                )
+            }
+            AppError::User(err) => {
+                tracing::error!("User error: {:?}", err);
+                (
+                    StatusCode::BAD_GATEWAY,
+                    "Authentication error, please contact for help".to_string(),
+                )
+            }
         };
         (status, Json(ErrorResponse {error: message})).into_response()
     }
