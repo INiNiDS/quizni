@@ -1,4 +1,6 @@
 pub mod models;
+pub mod utils;
+pub mod error;
 
 use crate::models::{Answer, Attempt, AttemptAnswer, AttemptDetails, IncomingQuiz, MyAttempt, PlayableQuestion, PlayableQuiz, PublicAnswer, Question, QuizInfo, ReviewAnswer, ReviewQuestion, SubmitAttempt, User};
 use anyhow::Result;

@@ -156,3 +156,8 @@ pub struct MyAttempt {
     pub quiz_title: String,
     pub quiz_author: String,
 }
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct ErrorResponse {
+    pub(crate) error: String
+}
