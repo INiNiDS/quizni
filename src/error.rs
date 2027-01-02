@@ -4,6 +4,7 @@ use axum::response::{IntoResponse, Response};
 use clerk_rs::apis::Error;
 use clerk_rs::apis::users_api::GetUserError;
 use thiserror::Error;
+use tracing::warn;
 use crate::models::ErrorResponse;
 
 #[derive(Error, Debug)]
@@ -81,12 +82,14 @@ impl IntoResponse for AppError {
                 )
             }
             AppError::Conflict(msg) => {
+                warn!("Someone tries something weird. You have one unread! {msg}");
                 (
                     StatusCode::CONFLICT,
                     msg.clone()
                 )
             }
             AppError::NotFound(msg) => {
+                warn!("Someone searching something weird. You have one unread! {msg}");
                 (
                     StatusCode::CONFLICT,
                     msg.clone()

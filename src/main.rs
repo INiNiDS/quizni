@@ -1,8 +1,13 @@
+pub mod error;
 pub mod models;
 pub mod utils;
-pub mod error;
 
-use crate::models::{Answer, Attempt, AttemptAnswer, AttemptDetails, IncomingQuiz, MyAttempt, PlayableQuestion, PlayableQuiz, PublicAnswer, Question, QuizInfo, ReviewAnswer, ReviewQuestion, SubmitAttempt, User};
+use crate::error::AppError;
+use crate::models::{
+    Answer, Attempt, AttemptAnswer, AttemptDetails, IncomingQuiz, MyAttempt, PlayableQuestion,
+    PlayableQuiz, PublicAnswer, Question, QuizInfo, ReviewAnswer, ReviewQuestion, SubmitAttempt,
+    User,
+};
 use anyhow::Result;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -26,7 +31,7 @@ use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
-use crate::error::AppError;
+use crate::utils::check_quiz;
 
 struct AppState {
     pool: Pool<Sqlite>,
@@ -95,9 +100,7 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-async fn get_quizzes(
-    State(state): State<Arc<AppState>>,
-) -> Result<Json<Vec<QuizInfo>>, AppError> {
+async fn get_quizzes(State(state): State<Arc<AppState>>) -> Result<Json<Vec<QuizInfo>>, AppError> {
     info!("Trying to get quizzes from db...");
     let quizzes = sqlx::query_as("SELECT quizs.uuid, quizs.title,  users.username AS author, (SELECT COUNT(*) FROM questions  WHERE questions.quiz_id = quizs.id) AS question_count FROM quizs JOIN users ON quizs.user_id = users.id") // OMG it was easy...
         .fetch_all(&state.pool)
@@ -106,14 +109,14 @@ async fn get_quizzes(
     Ok(Json(quizzes))
 }
 
-
 async fn get_my_attempts(
     State(state): State<Arc<AppState>>,
-    Extension(jwt): Extension<ClerkJwt>
+    Extension(jwt): Extension<ClerkJwt>,
 ) -> Result<Json<Vec<MyAttempt>>, AppError> {
     info!("Trying to get attempts from db...");
     let user = get_or_create_user(&state, &jwt.sub).await?;
-    let attempts = sqlx::query_as("
+    let attempts = sqlx::query_as(
+        "
         SELECT
             attempt.uuid,
             attempt.correct_answers,
@@ -127,10 +130,11 @@ async fn get_my_attempts(
         JOIN users ON quizs.user_id = users.id
         WHERE attempt.user_id = ?
         ORDER BY attempt.datetime DESC
-")
-        .bind(user.id)
-        .fetch_all(&state.pool)
-        .await?;
+",
+    )
+    .bind(user.id)
+    .fetch_all(&state.pool)
+    .await?;
     info!("Got my attempts: {}", attempts.len());
     Ok(Json(attempts))
 }
@@ -139,13 +143,13 @@ async fn create_quiz(
     State(state): State<Arc<AppState>>,
     Extension(jwt): Extension<ClerkJwt>,
     Json(payload): Json<IncomingQuiz>,
-) -> Result<Json<Quiz>, StatusCode> {
+) -> Result<Json<Quiz>, AppError> {
     let user = get_or_create_user(&state, &jwt.sub).await?;
     info!("Trying to create quiz...");
-    let mut transaction = state.pool.begin().await.map_err(|err| {
-        error!("Why i'm trying to create unique messages? {err}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
+    info!("Validation quiz...");
+    check_quiz(&payload)?;
+    info!("Quiz is ok, creating transaction");
+    let mut transaction = state.pool.begin().await?;
     info!("Transaction created");
     let uuid = uuid::Uuid::now_v7().to_string();
     let quiz: Quiz =
@@ -154,11 +158,7 @@ async fn create_quiz(
             .bind(user.id)
             .bind(uuid)
             .fetch_one(&mut *transaction)
-            .await
-            .map_err(|err| {
-                error!("IDK: {err}");
-                StatusCode::INTERNAL_SERVER_ERROR
-            })?;
+            .await?;
     info!("Quiz created, creating questions...");
     for question in payload.questions {
         let question_c: Question =
@@ -166,29 +166,18 @@ async fn create_quiz(
                 .bind(question.title)
                 .bind(quiz.id)
                 .fetch_one(&mut *transaction)
-                .await
-                .map_err(|err| {
-                    error!("Maybe just want... {err}");
-                    StatusCode::INTERNAL_SERVER_ERROR
-                })?;
+                .await?;
         for answer in question.answers {
             sqlx::query("INSERT INTO answers (question_id, text, correct) VALUES (?,?,?)")
                 .bind(question_c.id)
                 .bind(answer.text)
                 .bind(answer.correct)
                 .execute(&mut *transaction)
-                .await
-                .map_err(|err| {
-                    error!("Maybe feel lonely {err}");
-                    StatusCode::INTERNAL_SERVER_ERROR
-                })?;
+                .await?;
         }
     }
     info!("Questions and answers created");
-    transaction.commit().await.map_err(|err| {
-        error!("And wanna new friend... {err}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
+    transaction.commit().await?;
     info!("Transaction commited, quiz ready");
     Ok(Json(quiz))
 }
@@ -197,34 +186,24 @@ async fn get_playable_quiz(
     State(state): State<Arc<AppState>>,
     Path(uuid): Path<String>,
     Extension(jwt): Extension<ClerkJwt>,
-) -> Result<Json<PlayableQuiz>, StatusCode> {
+) -> Result<Json<PlayableQuiz>, AppError> {
     info!("Trying to get playable quiz");
     let user = get_or_create_user(&state, &jwt.sub).await?;
     let quiz: Quiz = sqlx::query_as("SELECT * FROM quizs WHERE uuid = ?")
         .bind(&uuid)
         .fetch_optional(&state.pool)
-        .await
-        .map_err(|err| {
-            error!("Why i'm so weird... {err}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?
+        .await?
         .ok_or_else(|| {
-            warn!("Someone searching for don't created quiz");
-            StatusCode::NOT_FOUND
+            AppError::NotFound("Can't found quiz".to_string())
         })?;
     info!("Quiz found, checking usr for first run...");
     if let Some(_) = sqlx::query("SELECT 1 FROM attempt WHERE quiz_id = ? AND user_id = ?")
         .bind(&quiz.id)
         .bind(&user.id)
         .fetch_optional(&state.pool)
-        .await
-        .map_err(|err| {
-            error!("Can't receive attempt: {err}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?
+        .await?
     {
-        warn!("Someone tries complete quiz more than one time");
-        return Err(StatusCode::CONFLICT);
+        return Err(AppError::Conflict("You can't pass quiz more that one time".to_string()));
     };
     info!("User tested, getting questions...");
     let questions: Vec<Question> = sqlx::query_as("SELECT * FROM questions WHERE quiz_id = ?")
@@ -500,7 +479,7 @@ async fn get_detailed_attempt(
         nickname: attempt.nickname,
         score: attempt.correct_answers,
         question: review_questions,
-        quiz_uuid: quiz.uuid
+        quiz_uuid: quiz.uuid,
     };
     info!("Detailed output created.");
     Ok(Json(details))
@@ -535,9 +514,8 @@ async fn get_or_create_user(state: &AppState, clerk_id: &str) -> Result<User, Ap
     if let Some(user) = user {
         Ok(user)
     } else {
-        let clerk_user = get_user(&state.clerk.config, clerk_id)
-            .await?;
-        sqlx::query_as("INSERT INTO users (username, clerk_id) VALUES (?, ?) ON CONFLICT (clerk_id) DO UPDATE SET username = excluded.username RETURNING * ")
+        let clerk_user = get_user(&state.clerk.config, clerk_id).await?;
+        Ok(sqlx::query_as("INSERT INTO users (username, clerk_id) VALUES (?, ?) ON CONFLICT (clerk_id) DO UPDATE SET username = excluded.username RETURNING * ")
             .bind(
                 clerk_user
                     .username
@@ -545,11 +523,7 @@ async fn get_or_create_user(state: &AppState, clerk_id: &str) -> Result<User, Ap
             )
             .bind(clerk_id)
             .fetch_one(&state.pool)
-            .await
-            .map_err(|err| {
-                error!("Oops there is problem with creating user: {err}");
-                StatusCode::INTERNAL_SERVER_ERROR
-            })
+            .await?)
     }
 }
 
