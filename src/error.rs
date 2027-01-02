@@ -54,7 +54,10 @@ pub enum AppError {
     NotFound(String),
 
     #[error("Clerk API Error: {0}")]
-    User(String)
+    User(String),
+
+    #[error("{0}")]
+    Cheating(String)
 }
 
 impl<T: std::fmt::Debug> From<clerk_rs::apis::Error<T>> for AppError {
@@ -100,6 +103,13 @@ impl IntoResponse for AppError {
                 (
                     StatusCode::BAD_GATEWAY,
                     "Authentication error, please contact for help".to_string(),
+                )
+            }
+            AppError::Cheating(msg) => {
+                tracing::error!("Oh my cheating: {:?}", msg);
+                (
+                    StatusCode::BAD_GATEWAY,
+                    msg.to_string(),
                 )
             }
         };
