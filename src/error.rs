@@ -1,11 +1,10 @@
-use axum::http::StatusCode;
+use crate::models::ErrorResponse;
 use axum::Json;
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use clerk_rs::apis::Error;
-use clerk_rs::apis::users_api::GetUserError;
 use thiserror::Error;
 use tracing::warn;
-use crate::models::ErrorResponse;
 
 #[derive(Error, Debug)]
 pub enum QuizValidationError {
@@ -39,10 +38,33 @@ pub enum QuizValidationError {
     MultipleCorrectAnswers(usize),
 }
 
+impl QuizValidationError {
+    // Well first returning value is QI, second is AI
+    fn location(&self) -> (Option<usize>, Option<usize>) {
+        match &self {
+            Self::EmptyAnswerText(q, a) | Self::AnswerTextTooLong(q, a) => (Some(*q), Some(*a)),
+
+            Self::DuplicateQuestion(q)
+            | Self::EmptyQuestionTitle(q)
+            | Self::QuestionTitleTooLong(q)
+            | Self::TooFewAnswers(q)
+            | Self::TooManyAnswers(q)
+            | Self::DuplicateAnswer(q)
+            | Self::NoCorrectAnswer(q)
+            | Self::MultipleCorrectAnswers(q) => (Some(*q), None),
+
+            Self::EmptyQuizTitle
+            | Self::QuizTitleTooLong
+            | Self::NoQuestions
+            | Self::TooManyQuestions => (None, None),
+        }
+    }
+}
+
 #[derive(Error, Debug)]
 pub enum AppError {
     #[error(transparent)]
-    Validation (#[from] QuizValidationError),
+    Validation(#[from] QuizValidationError),
 
     #[error(transparent)]
     Database(#[from] sqlx::Error),
@@ -57,7 +79,7 @@ pub enum AppError {
     User(String),
 
     #[error("{0}")]
-    Cheating(String)
+    Cheating(String),
 }
 
 impl<T: std::fmt::Debug> From<clerk_rs::apis::Error<T>> for AppError {
@@ -72,47 +94,47 @@ impl<T: std::fmt::Debug> From<clerk_rs::apis::Error<T>> for AppError {
     }
 }
 
-
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        let (status, message) = match &self {
-            AppError::Validation(err) => (StatusCode::BAD_REQUEST, err.to_string()),
+        let (status, message, (question, answer)) = match &self {
+            AppError::Validation(err) => (StatusCode::BAD_REQUEST, err.to_string(), err.location()),
             AppError::Database(err) => {
                 tracing::error!("DB error: {:?}", err);
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "Something went wrong, please try again later or contact".to_string(),
+                    (None, None),
                 )
             }
             AppError::Conflict(msg) => {
                 warn!("Someone tries something weird. You have one unread! {msg}");
-                (
-                    StatusCode::CONFLICT,
-                    msg.clone()
-                )
+                (StatusCode::CONFLICT, msg.clone(), (None, None))
             }
             AppError::NotFound(msg) => {
                 warn!("Someone searching something weird. You have one unread! {msg}");
-                (
-                    StatusCode::CONFLICT,
-                    msg.clone()
-                )
+                (StatusCode::NOT_FOUND, msg.clone(), (None, None))
             }
             AppError::User(err) => {
                 tracing::error!("User error: {:?}", err);
                 (
                     StatusCode::BAD_GATEWAY,
                     "Authentication error, please contact for help".to_string(),
+                    (None, None),
                 )
             }
             AppError::Cheating(msg) => {
                 tracing::error!("Oh my cheating: {:?}", msg);
-                (
-                    StatusCode::BAD_GATEWAY,
-                    msg.to_string(),
-                )
+                (StatusCode::BAD_REQUEST, msg.to_string(), (None, None))
             }
         };
-        (status, Json(ErrorResponse {error: message})).into_response()
+        (
+            status,
+            Json(ErrorResponse {
+                error: message,
+                question,
+                answer,
+            }),
+        )
+            .into_response()
     }
 }
